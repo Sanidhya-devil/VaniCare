@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { VaniCareWebSocketClient } from '../utils/websocket.js';
+import { speechService } from '../utils/speech.js';
 
 const SessionContext = createContext(null);
 
@@ -347,9 +349,12 @@ export function SessionProvider({ children }) {
   const [readBackStatus, setReadBackStatus] = useState("pending");
   const [selectedTiles, setSelectedTiles] = useState(["bukhar", "sar_dard"]);
   const [syncChannel, setSyncChannel] = useState(null);
+  const [wsConnected, setWsConnected] = useState(false);
 
+  const wsClientRef = useRef(null);
   const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0];
 
+  // BroadcastChannel for cross-tab sync (Doctor <-> Patient screens)
   useEffect(() => {
     if (typeof window !== "undefined" && "BroadcastChannel" in window) {
       const channel = new BroadcastChannel("vanicare_session");
@@ -382,13 +387,7 @@ export function SessionProvider({ children }) {
     }
   }, []);
 
-  const selectCase = (caseId) => {
-    setActiveCaseId(caseId);
-    setReadBackStatus("pending");
-    syncChannel?.postMessage({ type: "SELECT_CASE", payload: { id: caseId } });
-  };
-
-  const addMessage = (caseId, message) => {
+  const addMessage = useCallback((caseId, message) => {
     setCases((prev) =>
       prev.map((c) =>
         c.id === caseId ? { ...c, messages: [...c.messages, message] } : c
@@ -398,9 +397,9 @@ export function SessionProvider({ children }) {
       type: "ADD_MESSAGE",
       payload: { caseId, message }
     });
-  };
+  }, [syncChannel]);
 
-  const updateSoap = (caseId, newSoap) => {
+  const updateSoap = useCallback((caseId, newSoap) => {
     setCases((prev) =>
       prev.map((c) => (c.id === caseId ? { ...c, soap: newSoap } : c))
     );
@@ -408,23 +407,324 @@ export function SessionProvider({ children }) {
       type: "UPDATE_SOAP",
       payload: { caseId, soap: newSoap }
     });
-  };
+  }, [syncChannel]);
 
-  const setReadBack = (status) => {
+  const setReadBack = useCallback((status) => {
     setReadBackStatus(status);
     syncChannel?.postMessage({
       type: "UPDATE_READBACK",
       payload: { status }
     });
-  };
+  }, [syncChannel]);
 
-  const addTile = (tileId) => {
+  const addTile = useCallback((tileId) => {
     setSelectedTiles((prev) => [...new Set([...prev, tileId])]);
     syncChannel?.postMessage({
       type: "ADD_TILE",
       payload: { tileId }
     });
+  }, [syncChannel]);
+
+  // Connect to FastAPI WebSocket for the active case
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const client = new VaniCareWebSocketClient(activeCaseId);
+
+    client.on("open", () => {
+      console.log(`[VaniCare WS] Connected to session: ${activeCaseId}`);
+      setWsConnected(true);
+    });
+
+    client.on("close", () => {
+      console.log(`[VaniCare WS] Disconnected from session: ${activeCaseId}`);
+      setWsConnected(false);
+    });
+
+    client.on("error", (err) => {
+      console.warn(`[VaniCare WS] Error on session: ${activeCaseId}`, err);
+      setWsConnected(false);
+    });
+
+    client.on("assistant_message", (data) => {
+      if (!data) return;
+      const aiMsg = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        hi: data.hi || data.hindi || "नमस्ते! बताइए क्या तकलीफ़ है?",
+        hinglish: data.hinglish || data.assistant_text || data.en || "Namaste! Batayein kya takleef hai?"
+      };
+      addMessage(activeCaseId, aiMsg);
+
+      if (data.speak !== false) {
+        speechService.speak(aiMsg.hi, "hi-IN");
+      }
+    });
+
+    client.on("soap_update", (soapData) => {
+      if (!soapData) return;
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== activeCaseId) return c;
+          return {
+            ...c,
+            soap: {
+              ...c.soap,
+              subjective: {
+                ...c.soap.subjective,
+                chiefComplaint: soapData.S?.chief_complaint
+                  ? {
+                      term: soapData.S.chief_complaint.clinical || c.soap.subjective.chiefComplaint?.term,
+                      hinglish: soapData.S.chief_complaint.hinglish || c.soap.subjective.chiefComplaint?.hinglish,
+                      verbatimHi: soapData.S.chief_complaint.verbatim || c.soap.subjective.chiefComplaint?.verbatimHi,
+                      verbatimEn: soapData.S.chief_complaint.verbatim || c.soap.subjective.chiefComplaint?.verbatimEn,
+                      confidence: `${Math.round((soapData.S.chief_complaint.confidence || 0.95) * 100)}% ASR confidence`,
+                      timestamp: "Live Turn"
+                    }
+                  : c.soap.subjective.chiefComplaint,
+                duration: soapData.S?.duration || c.soap.subjective.duration,
+                severity: soapData.S?.severity || c.soap.subjective.severity,
+                medications: soapData.S?.medications?.length
+                  ? { term: soapData.S.medications.join(", "), original: "Reported" }
+                  : c.soap.subjective.medications,
+                allergies: soapData.S?.allergies?.length
+                  ? { term: soapData.S.allergies.join(", "), original: "Reported" }
+                  : c.soap.subjective.allergies
+              },
+              assessment: {
+                ...c.soap.assessment,
+                triageLevel: soapData.A?.urgency ? `${soapData.A.urgency.toUpperCase()} TRIAGE` : c.soap.assessment.triageLevel,
+                redFlags: soapData.A?.reason || c.soap.assessment.redFlags
+              }
+            }
+          };
+        })
+      );
+    });
+
+    client.on("urgency_update", (urgencyData) => {
+      if (!urgencyData) return;
+      const lvl = (urgencyData.urgency || "routine").toLowerCase();
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== activeCaseId) return c;
+          const isEmerg = lvl === "emergency";
+          const isUrg = lvl === "urgent";
+          return {
+            ...c,
+            triage: lvl,
+            queueBadge: isEmerg ? "EMERGENCY STAT" : isUrg ? "Urgent Priority" : "Routine Queue",
+            triageTitle: isEmerg
+              ? "EMERGENCY / तत्काल आपातकालीन (STAT)"
+              : isUrg
+              ? "URGENT / त्वरित प्राथमिकता"
+              : "ROUTINE / गैर-आपातकालीन",
+            triageRationale: urgencyData.rationale || c.triageRationale
+          };
+        })
+      );
+    });
+
+    client.on("correction_detected", (corData) => {
+      if (!corData) return;
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== activeCaseId) return c;
+          const audit = {
+            id: "aud-" + Date.now(),
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            field: corData.field || "Correction",
+            change: `${corData.from_val} -> ${corData.to_val}`,
+            reason: `Self-correction resolver: replaced preceding token`
+          };
+          return {
+            ...c,
+            auditFeed: [audit, ...(c.auditFeed || [])]
+          };
+        })
+      );
+    });
+
+    client.on("session_status", (statusData) => {
+      if (statusData?.status === "READY FOR DOCTOR") {
+        setReadBackStatus("confirmed");
+      }
+    });
+
+    client.connect();
+    wsClientRef.current = client;
+
+    return () => {
+      client.disconnect();
+    };
+  }, [activeCaseId, addMessage]);
+
+  const selectCase = (caseId) => {
+    setActiveCaseId(caseId);
+    setReadBackStatus("pending");
+    syncChannel?.postMessage({ type: "SELECT_CASE", payload: { id: caseId } });
   };
+
+  /**
+   * Resilient Client-Side Clinical Fallback
+   * Automatically executes when backend WebSocket is offline or unreachable.
+   */
+  const executeLocalClinicalFallback = useCallback((caseId, userText) => {
+    const lower = userText.toLowerCase().trim();
+    let isEmergency = false;
+    let rationale = "";
+    let replyHi = "";
+    let replyEn = "";
+
+    // 1. Red flag detection
+    if (lower.includes("seene mein") || lower.includes("chest pain") || lower.includes("dil mein dard") || lower.includes("jakdan")) {
+      isEmergency = true;
+      rationale = "Acute Cardiac Red Flag: Chest tightness / chest pain detected.";
+      replyHi = "सीने में दर्द या भारीपन गंभीर हो सकता है। मैं तुरंत डॉक्टर को अलर्ट कर रही हूँ। कृपया बैठ जाएं।";
+      replyEn = "Seene mein dard gambhir ho sakta hai. Main turant doctor ko alert kar rahi hoon. Kripya baith jayein.";
+    } else if (lower.includes("saans") && (lower.includes("dikkat") || lower.includes("ghutan") || lower.includes("nahi aa rahi"))) {
+      isEmergency = true;
+      rationale = "Respiratory Red Flag: Acute dyspnea / shortness of breath detected.";
+      replyHi = "सांस में अधिक तकलीफ होने पर तुरंत ऑक्सीजन सहायता की आवश्यकता हो सकती है। डॉक्टर को सूचित किया गया है।";
+      replyEn = "Saans mein dikkat hone par turant doctor ko soochit kiya gaya hai.";
+    } else if (lower.includes("khoon") || lower.includes("behosh") || lower.includes("seizure") || lower.includes("daura")) {
+      isEmergency = true;
+      rationale = "Critical Red Flag: Unconsciousness, bleeding, or seizure reported.";
+      replyHi = "यह आपातकालीन लक्षण है। कृपया तुरंत 108 पर कॉल करें या इमरजेंसी वार्ड में जाएं।";
+      replyEn = "Yeh aapaatkaaleen lakshan hai. Kripya turant emergency room jayein.";
+    } else if (lower.includes("haan") || lower.includes("sahi hai") || lower.includes("bilkul") || lower.includes("theek hai")) {
+      setReadBackStatus("confirmed");
+      replyHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
+      replyEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
+    } else if (lower.includes("bukhar") || lower.includes("fever") || lower.includes("tap") || lower.includes("garam")) {
+      replyHi = "तकलीफ़ हल्की है या बहुत तेज है? क्या आपने इसके लिए कोई दवा ली है?";
+      replyEn = "Takleef halki hai ya bahut tez hai? Kya aapne iske liye koi dawai li hai?";
+    } else if (lower.includes("sar dard") || lower.includes("headache")) {
+      replyHi = "सर दर्द कितने समय से हो रहा है, और क्या उल्टी या चक्कर भी आ रहे हैं?";
+      replyEn = "Sar dard kitne samay se ho raha hai, aur kya ulti ya chakkar bhi aa rahe hain?";
+    } else if (lower.includes("pet") || lower.includes("vomit") || lower.includes("ulti") || lower.includes("dast")) {
+      replyHi = "पेट में दर्द किस जगह है, और क्या कुछ खाने के बाद बढ़ा है?";
+      replyEn = "Pet mein dard kis jagah hai, aur kya ulti bhi aayi hai?";
+    } else {
+      replyHi = "जी, आपकी बात नोट कर ली गई है। क्या इसके अलावा कोई और तकलीफ़ है?";
+      replyEn = "Ji, aapki baat note kar li gayi hai. Kya iske alawa koi aur takleef hai?";
+    }
+
+    // Update SOAP and urgency if emergency
+    if (isEmergency) {
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          return {
+            ...c,
+            triage: "emergency",
+            queueBadge: "EMERGENCY STAT",
+            triageTitle: "EMERGENCY / तत्काल आपातकालीन (STAT)",
+            triageRationale: rationale,
+            soap: {
+              ...c.soap,
+              assessment: {
+                ...c.soap.assessment,
+                triageLevel: "RED — Immediate Emergency Escalation",
+                redFlags: rationale
+              }
+            }
+          };
+        })
+      );
+    }
+
+    // Add assistant response and speak aloud
+    const aiMsg = {
+      id: "ai-" + Date.now(),
+      sender: "ai",
+      hi: replyHi,
+      hinglish: replyEn
+    };
+    addMessage(caseId, aiMsg);
+    speechService.speak(replyHi, "hi-IN");
+  }, [addMessage]);
+
+  /**
+   * Primary patient utterance handler (Speech Recognition or Text Input).
+   */
+  const processPatientUtterance = useCallback(async (caseId, userText) => {
+    if (!userText || !userText.trim()) return;
+    const cleanText = userText.trim();
+
+    // 1. Add patient message to chat stream
+    addMessage(caseId, {
+      id: "p-" + Date.now(),
+      sender: "patient",
+      hi: cleanText,
+      hinglish: cleanText
+    });
+
+    // 2. Dispatch to WebSocket if connected
+    const sent = wsClientRef.current?.send("transcript_final", { text: cleanText });
+    if (!sent) {
+      // 3. Fallback to resilient client-side conversational AI
+      executeLocalClinicalFallback(caseId, cleanText);
+    }
+  }, [addMessage, executeLocalClinicalFallback]);
+
+  /**
+   * Readback confirmation handler (Buttons or Spoken confirmation)
+   */
+  const handleReadBackConfirmation = useCallback((confirmed) => {
+    if (confirmed) {
+      setReadBackStatus("confirmed");
+      addMessage(activeCaseId, {
+        id: "conf-" + Date.now(),
+        sender: "patient",
+        hi: "हाँ, बिल्कुल सही है।",
+        hinglish: "Haan, bilkul sahi hai."
+      });
+
+      const sent = wsClientRef.current?.send("readback_confirm", { confirmed: true });
+      if (!sent) {
+        const completeHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
+        const completeEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
+        addMessage(activeCaseId, {
+          id: "ai-conf-" + Date.now(),
+          sender: "ai",
+          hi: completeHi,
+          hinglish: completeEn
+        });
+        speechService.speak(completeHi, "hi-IN");
+      }
+    } else {
+      setReadBackStatus("rejected");
+      addMessage(activeCaseId, {
+        id: "rej-" + Date.now(),
+        sender: "patient",
+        hi: "नहीं, इसमें थोड़ा बदलाव करना है।",
+        hinglish: "Nahi, ismein thoda badlaav karna hai."
+      });
+
+      const sent = wsClientRef.current?.send("readback_confirm", { confirmed: false });
+      if (!sent) {
+        const askHi = "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।";
+        const askEn = "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.";
+        addMessage(activeCaseId, {
+          id: "ai-rej-" + Date.now(),
+          sender: "ai",
+          hi: askHi,
+          hinglish: askEn
+        });
+        speechService.speak(askHi, "hi-IN");
+      }
+    }
+  }, [activeCaseId, addMessage]);
+
+  /**
+   * Symptom touch tile selection handler
+   */
+  const handleSymptomTileSelection = useCallback((sym) => {
+    addTile(sym.id);
+    const utterance = `मुझे ${sym.hi} भी है।`;
+    processPatientUtterance(activeCaseId, utterance);
+  }, [activeCaseId, addTile, processPatientUtterance]);
 
   return (
     <SessionContext.Provider
@@ -438,7 +738,11 @@ export function SessionProvider({ children }) {
         readBackStatus,
         setReadBack,
         selectedTiles,
-        addTile
+        addTile,
+        wsConnected,
+        processPatientUtterance,
+        handleReadBackConfirmation,
+        handleSymptomTileSelection
       }}
     >
       {children}

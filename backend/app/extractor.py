@@ -6,12 +6,11 @@ Dual Structured Extractor:
 
 import os
 import re
+import json
 from typing import Dict, Any, List, Optional
 from app.models import SOAPCard, Subjective, Objective, Assessment, ClinicalTerm, UrgencyLevel
 from app.mapper import symptom_mapper
 from app.redflags import red_flag_engine
-
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
 
 class DualExtractor:
@@ -21,13 +20,149 @@ class DualExtractor:
 
     def __init__(self):
         self.client = None
-        if GEMINI_API_KEY:
+        self._current_key = None
+
+    def _get_client(self):
+        """
+        Dynamically retrieves or initializes the Google GenAI client if GEMINI_API_KEY is configured.
+        """
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            return None
+        if self.client is None or self._current_key != api_key:
             try:
                 from google import genai
-                self.client = genai.Client(api_key=GEMINI_API_KEY)
+                self.client = genai.Client(api_key=api_key)
+                self._current_key = api_key
             except Exception as e:
-                print(f"Gemini client initialization fallback: {e}")
+                print(f"Gemini client initialization error: {e}")
                 self.client = None
+        return self.client
+
+    def extract_with_gemini(self, text: str, current_soap: Optional[SOAPCard] = None) -> Optional[SOAPCard]:
+        """
+        Uses Google Gemini to extract structured clinical terms from Indian colloquial speech.
+        """
+        client = self._get_client()
+        if not client:
+            return None
+
+        prompt = f"""
+You are an expert clinical intake transcription assistant for Indian OPD clinics.
+The patient spoke the following Hindi/Hinglish utterance:
+"{text}"
+
+Extract structured medical intake details into valid JSON with this exact schema:
+{{
+  "chief_complaint": {{
+    "clinical": "Standard Medical Term (e.g., Pyrexia, Acute Pharyngitis, Dyspnea)",
+    "hinglish": "Indian colloquial term (e.g., bukhar, gala kharab)",
+    "verbatim": "Exact snippet from patient speech",
+    "confidence": "ASR confidence between 0.80 and 0.99"
+  }},
+  "associated_symptoms": [
+    {{
+      "clinical": "Standard Medical Term",
+      "hinglish": "colloquial term",
+      "verbatim": "snippet",
+      "confidence": "0.90"
+    }}
+  ],
+  "duration": "e.g., 3 days, 2 hours, or null if unmentioned",
+  "severity": "Mild | Moderate | Severe (or null)",
+  "medications": ["Medication name taken"],
+  "allergies": ["Known drug allergy"],
+  "patient_reported_temp": "e.g., 102°F or null"
+}}
+
+Strict safety rules:
+1. Do not diagnose diseases.
+2. Do not recommend or prescribe medications.
+3. Respond ONLY with valid JSON.
+"""
+        try:
+            # Prefer fast flash models
+            model_name = "gemini-2.0-flash"
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                )
+            except Exception:
+                # Fallback to gemini-1.5-flash
+                response = client.models.generate_content(
+                    model="gemini-1.5-flash",
+                    contents=prompt,
+                )
+
+            raw_text = response.text.strip()
+            # Strip markdown code fences if present
+            if raw_text.startswith("```"):
+                raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+                raw_text = re.sub(r"\s*```$", "", raw_text)
+
+            data = json.loads(raw_text)
+            soap = current_soap or SOAPCard()
+
+            # Merge chief complaint
+            cc = data.get("chief_complaint")
+            if cc and cc.get("clinical"):
+                term = ClinicalTerm(
+                    clinical=cc.get("clinical", "Fever"),
+                    hinglish=cc.get("hinglish", "bukhar"),
+                    verbatim=cc.get("verbatim", text),
+                    confidence=float(cc.get("confidence", 0.95))
+                )
+                if not soap.S.chief_complaint:
+                    soap.S.chief_complaint = term
+                else:
+                    if not any(s.clinical == term.clinical for s in soap.S.associated_symptoms):
+                        soap.S.associated_symptoms.append(term)
+
+            # Merge associated symptoms
+            for s in data.get("associated_symptoms", []):
+                if s and s.get("clinical"):
+                    term = ClinicalTerm(
+                        clinical=s.get("clinical", ""),
+                        hinglish=s.get("hinglish", ""),
+                        verbatim=s.get("verbatim", text),
+                        confidence=float(s.get("confidence", 0.90))
+                    )
+                    if not any(x.clinical == term.clinical for x in soap.S.associated_symptoms):
+                        soap.S.associated_symptoms.append(term)
+
+            # Duration & Severity
+            if data.get("duration") and (not soap.S.duration or soap.S.duration == "pending"):
+                soap.S.duration = data.get("duration")
+            if data.get("severity") and (not soap.S.severity or soap.S.severity == "pending"):
+                soap.S.severity = data.get("severity")
+
+            # Medications & Allergies
+            for med in data.get("medications", []):
+                if med and med not in soap.S.medications:
+                    soap.S.medications.append(med)
+            for alg in data.get("allergies", []):
+                if alg and alg not in soap.S.allergies:
+                    soap.S.allergies.append(alg)
+
+            # Temperature
+            if data.get("patient_reported_temp"):
+                soap.O.patient_reported_values["temperature"] = data.get("patient_reported_temp")
+                soap.O.vitals_display = [f"Temp: {data.get('patient_reported_temp')} (reported)"]
+
+            # Always run deterministic red flag engine on raw patient speech for safety
+            urgency, rationale, red_flags = red_flag_engine.evaluate(text)
+            soap.A.urgency = red_flag_engine.ratchet_urgency(soap.A.urgency, urgency)
+            soap.A.reason = rationale
+            if red_flags:
+                soap.A.red_flags.extend([rf for rf in red_flags if rf not in soap.A.red_flags])
+
+            soap.O.note = "No clinical exam performed"
+            soap.P = "Pending doctor evaluation"
+            return soap
+        except Exception as e:
+            print(f"Gemini extraction processing error: {e}")
+            return None
 
     def extract_offline(self, text: str, current_soap: Optional[SOAPCard] = None) -> SOAPCard:
         """
@@ -118,6 +253,15 @@ class DualExtractor:
         """
         Primary extractor entrypoint: uses Gemini if available, else offline rule engine.
         """
+        client = self._get_client()
+        if client:
+            try:
+                gemini_soap = self.extract_with_gemini(text, current_soap)
+                if gemini_soap:
+                    return gemini_soap
+            except Exception as e:
+                print(f"Gemini extraction fallback: {e}")
+
         # Built-in offline fallback is guaranteed to succeed with zero latency
         return self.extract_offline(text, current_soap)
 

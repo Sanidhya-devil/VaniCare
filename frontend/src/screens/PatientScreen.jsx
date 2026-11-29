@@ -39,7 +39,15 @@ export const PATIENT_SYMPTOMS = [
 
 export default function PatientScreen({ onLogout }) {
   const { currentUser, logout } = useAuth();
-  const { activeCase, addMessage, readBackStatus, setReadBack, selectedTiles, addTile } = useSession();
+  const {
+    activeCase,
+    readBackStatus,
+    selectedTiles,
+    wsConnected,
+    processPatientUtterance,
+    handleReadBackConfirmation,
+    handleSymptomTileSelection
+  } = useSession();
 
   const [voiceState, setVoiceState] = useState('listening'); // 'idle' | 'listening' | 'processing' | 'speaking'
   const [langPref, setLangPref] = useState('hi'); // 'hi' | 'hinglish'
@@ -135,25 +143,24 @@ export default function PatientScreen({ onLogout }) {
       setVoiceState('listening');
 
       speechService.start(
-        ({ final }) => {
+        async ({ final }) => {
           if (final) {
-            addMessage(activeCase.id, {
-              id: 'p-' + Date.now(),
-              sender: 'patient',
-              hi: final,
-              en: final
-            });
             setVoiceState('processing');
-            setTimeout(() => setVoiceState('listening'), 1200);
+            await processPatientUtterance(activeCase.id, final);
+            setTimeout(() => setVoiceState('listening'), 800);
           }
         },
-        (err) => console.warn(err)
+        (err) => console.warn('Speech error:', err),
+        () => {
+          if (voiceState === 'listening') {
+            setVoiceState('idle');
+          }
+        }
       );
     } else if (voiceState === 'listening') {
       speechService.stop();
       audioVisualizer.stop();
-      setVoiceState('processing');
-      setTimeout(() => setVoiceState('idle'), 1200);
+      setVoiceState('idle');
     } else {
       speechService.stop();
       audioVisualizer.stop();
@@ -172,40 +179,11 @@ export default function PatientScreen({ onLogout }) {
   };
 
   const handleConfirmReadBack = (confirmed) => {
-    if (confirmed) {
-      setReadBack('confirmed');
-      addMessage(activeCase.id, {
-        id: 'conf-' + Date.now(),
-        sender: 'patient',
-        hi: 'हाँ, बिल्कुल सही है।',
-        en: 'Haan, bilkul sahi hai.'
-      });
-    } else {
-      setReadBack('rejected');
-      addMessage(activeCase.id, {
-        id: 'rej-' + Date.now(),
-        sender: 'patient',
-        hi: 'नहीं, इसमें थोड़ा बदलाव करना है।',
-        en: 'Nahi, ismein thoda badlaav karna hai.'
-      });
-      addMessage(activeCase.id, {
-        id: 'ai-ask-' + Date.now(),
-        sender: 'ai',
-        hi: 'जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।',
-        en: 'Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.'
-      });
-      setVoiceState('listening');
-    }
+    handleReadBackConfirmation(confirmed);
   };
 
   const handleSelectSymptom = (sym) => {
-    addTile(sym.id);
-    addMessage(activeCase.id, {
-      id: 'sym-' + Date.now(),
-      sender: 'patient',
-      hi: `मुझे ${sym.hi} भी है।`,
-      en: `Mujhe ${sym.en} bhi hai.`
-    });
+    handleSymptomTileSelection(sym);
   };
 
   const currentStep = readBackStatus === 'confirmed' ? 3 : voiceState === 'listening' ? 1 : 2;
@@ -250,11 +228,21 @@ export default function PatientScreen({ onLogout }) {
             </div>
           </div>
 
-          {/* Assigned Doctor + Language & Logout */}
+          {/* Assigned Doctor + AI Status + Language & Logout */}
           <div className="flex items-center gap-gutter-sm">
             <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-on-surface-variant">
               <span className="w-2 h-2 rounded-full bg-listening-emerald" />
               <span>Assigned: <strong className="text-on-surface">{assignedDoctor}</strong> ({assignedRoom})</span>
+            </div>
+
+            <div
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm font-semibold"
+              title={wsConnected ? 'Backend AI WebSocket is connected' : 'Running on built-in offline clinical engine'}
+            >
+              <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-listening-emerald animate-pulse' : 'bg-primary'}`} />
+              <span className="text-on-surface-variant text-[11px]">
+                {wsConnected ? 'AI Live' : 'AI Offline'}
+              </span>
             </div>
 
             <button

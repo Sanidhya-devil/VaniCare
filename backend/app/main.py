@@ -3,6 +3,18 @@ FastAPI REST API and WebSocket Real-Time Protocol Dispatcher.
 Path: vanicare/backend/app/main.py
 """
 
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Search and load .env from backend directory, vanicare root, or workspace root
+for env_path in [
+    Path(__file__).resolve().parent.parent / ".env",
+    Path(__file__).resolve().parent.parent.parent / ".env",
+    Path("C:/scaler/.env")
+]:
+    if env_path.exists() and env_path.is_file():
+        load_dotenv(dotenv_path=env_path, override=True)
+
 import time
 import json
 from typing import Optional
@@ -208,6 +220,25 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     await websocket.send_json({
                         "type": "session_status",
                         "data": {"status": "READY FOR DOCTOR"}
+                    })
+                    await websocket.send_json({
+                        "type": "assistant_message",
+                        "data": {
+                            "hi": "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।",
+                            "hinglish": "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.",
+                            "speak": True
+                        }
+                    })
+                else:
+                    session.confirmed = False
+                    session.state = SessionState.ASKING
+                    await websocket.send_json({
+                        "type": "assistant_message",
+                        "data": {
+                            "hi": "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।",
+                            "hinglish": "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.",
+                            "speak": True
+                        }
                     })
 
             elif event_type == "tile_selected":

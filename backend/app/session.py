@@ -131,6 +131,39 @@ class SessionManager:
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
 
+            # Check if patient is confirming read-back
+            lower_raw = raw_text.lower().strip()
+            if session.state == SessionState.CONFIRMING:
+                if any(w in lower_raw for w in ["haan", "sahi", "bilkul", "theek", "yes", "ha", "correct", "yahi", "right"]):
+                    session.confirmed = True
+                    session.state = SessionState.READY
+                    completion_hi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।"
+                    completion_hinglish = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein."
+                    return {
+                        "state": SessionState.READY.value,
+                        "urgency": session.soap.A.urgency.value,
+                        "rationale": session.soap.A.reason,
+                        "assistant_text": completion_hinglish,
+                        "assistant_hindi": completion_hi,
+                        "is_confirmed": True,
+                        "soap": session.soap.model_dump(),
+                        "corrections": []
+                    }
+                elif any(w in lower_raw for w in ["nahi", "badal", "galat", "no", "change"]):
+                    session.confirmed = False
+                    session.state = SessionState.ASKING
+                    ask_hi = "जी, बताइए क्या बदलाव करना है? आराम से बोलिए।"
+                    ask_hinglish = "Ji, batayein kya badlaav karna hai? Aaram se boliye."
+                    return {
+                        "state": SessionState.ASKING.value,
+                        "urgency": session.soap.A.urgency.value,
+                        "rationale": session.soap.A.reason,
+                        "assistant_text": ask_hinglish,
+                        "assistant_hindi": ask_hi,
+                        "soap": session.soap.model_dump(),
+                        "corrections": []
+                    }
+
             # 4. Structured SOAP Extraction
             session.soap = extractor.extract(resolved_text, session.soap)
 
