@@ -73,19 +73,30 @@ export default function DoctorScreen({ onLogout }) {
     instruction: 'After food'
   });
 
-  const { soap, auditFeed, messages } = activeCase;
-  const { subjective, objective, assessment, plan } = soap;
+  const soap = activeCase?.soap || {
+    subjective: { chiefComplaint: null, duration: '', severity: '', associatedSymptoms: [], medications: null, allergies: null },
+    objective: { vitals: [], disclaimer: 'No clinical exam performed' },
+    assessment: { triageLevel: 'ROUTINE', redFlags: 'None' },
+    plan: 'Pending doctor evaluation'
+  };
+  const subjective = soap.subjective || {};
+  const objective = soap.objective || { vitals: [], disclaimer: 'No clinical exam performed' };
+  const assessment = soap.assessment || { triageLevel: 'ROUTINE', redFlags: 'None' };
+  const plan = soap.plan || 'Pending doctor evaluation';
+  const auditFeed = activeCase?.auditFeed || [];
+  const messages = activeCase?.messages || [];
 
   const doctorName = currentUser?.name || 'Dr. Rajesh Mehta, MD';
   const doctorReg = currentUser?.regNumber || 'MCI-2018-847291';
   const doctorCouncil = currentUser?.council || 'Delhi Medical Council';
 
-  const isEmergency = activeCase.triage === 'emergency';
-  const isUrgent = activeCase.triage === 'urgent';
-  const isCompleted = activeCase.intakeStatus === 'ATTENDED' || activeCase.queueBadge === 'COMPLETED';
+  const isEmergency = activeCase?.triage === 'emergency';
+  const isUrgent = activeCase?.triage === 'urgent';
+  const isCompleted = activeCase?.intakeStatus === 'ATTENDED' || activeCase?.queueBadge === 'COMPLETED';
 
   // Synchronize prescription state with active case
   useEffect(() => {
+    if (!activeCase) return;
     if (activeCase.prescription) {
       setMedicines(activeCase.prescription.medicines || []);
       setClinicalNotes(activeCase.prescription.clinicalNotes || '');
@@ -120,7 +131,7 @@ export default function DoctorScreen({ onLogout }) {
     }
     setIsPrescriptionSaved(false);
     setPatientCalledSuccess(false);
-  }, [activeCase.id, activeCase.prescription, isEmergency, subjective?.chiefComplaint?.term]);
+  }, [activeCase?.id, activeCase?.prescription, isEmergency, subjective?.chiefComplaint?.term]);
 
   const urgencyStyles = isEmergency
     ? {

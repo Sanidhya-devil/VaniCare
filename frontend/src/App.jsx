@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { SessionProvider } from './context/SessionContext.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import AuthScreen from './screens/AuthScreen.jsx';
 import PatientScreen from './screens/PatientScreen.jsx';
 import DoctorScreen from './screens/DoctorScreen.jsx';
@@ -60,10 +61,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <SessionProvider>
-        <AppContent />
-      </SessionProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <SessionProvider>
+          <AppContent />
+        </SessionProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

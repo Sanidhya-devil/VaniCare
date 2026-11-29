@@ -364,8 +364,20 @@ export function SessionProvider({ children }) {
         if (res.ok) {
           const dbCases = await res.json();
           if (isMounted && Array.isArray(dbCases) && dbCases.length > 0) {
-            setCases(dbCases);
-            console.log(`[VaniCare DB] Loaded ${dbCases.length} persistent sessions from SQLite`);
+            const normalized = dbCases.map((c) => ({
+              ...c,
+              messages: Array.isArray(c.messages) ? c.messages : [],
+              soap: c.soap && c.soap.subjective ? c.soap : {
+                subjective: { chiefComplaint: null, duration: '', severity: '', associatedSymptoms: [], medications: null, allergies: null },
+                objective: { vitals: [], disclaimer: 'No clinical exam performed' },
+                assessment: { triageLevel: c.triageTitle || 'ROUTINE', redFlags: c.triageRationale || 'None reported' },
+                plan: 'Pending attending physician evaluation.'
+              },
+              auditFeed: Array.isArray(c.auditFeed) ? c.auditFeed : [],
+              readBackText: c.readBackText || `${c.name || 'मरीज़'} जी, क्या आपकी तकलीफ़ की जानकारी सही है?`
+            }));
+            setCases(normalized);
+            console.log(`[VaniCare DB] Loaded ${normalized.length} persistent sessions from SQLite`);
           }
         }
       } catch {

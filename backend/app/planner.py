@@ -82,7 +82,7 @@ class QuestionPlanner:
         self._current_key = None
 
     def _get_client(self):
-        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("Gemini_api") or "").strip()
         if not api_key:
             return None
         if self.client is None or self._current_key != api_key:

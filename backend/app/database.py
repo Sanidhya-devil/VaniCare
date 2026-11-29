@@ -200,32 +200,18 @@ def _get_all_sessions_sync() -> List[Dict[str, Any]]:
     conn = _get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-    SELECT s.id, s.state, s.triage, s.triage_title, s.triage_rationale, s.confirmed, s.turn_count, s.updated_at,
-           p.token, p.name, p.age_sex, p.mobile, p.assigned_doctor, p.assigned_room
+    SELECT s.id
     FROM sessions s
-    JOIN patients p ON s.patient_id = p.id
     ORDER BY CASE s.triage WHEN 'emergency' THEN 1 WHEN 'urgent' THEN 2 ELSE 3 END, s.updated_at DESC;
     """)
     rows = cursor.fetchall()
+    conn.close()
+
     results = []
     for r in rows:
-        results.append({
-            "id": r["id"],
-            "token": r["token"],
-            "name": r["name"],
-            "ageSex": r["age_sex"],
-            "mobile": r["mobile"],
-            "assignedDoctor": r["assigned_doctor"],
-            "assignedRoom": r["assigned_room"],
-            "triage": r["triage"],
-            "intakeStatus": "READY FOR DOCTOR" if r["confirmed"] else r["state"],
-            "queueBadge": "EMERGENCY STAT" if r["triage"] == "emergency" else ("Urgent Priority" if r["triage"] == "urgent" else "Routine Queue"),
-            "triageTitle": r["triage_title"],
-            "triageRationale": r["triage_rationale"],
-            "turnCount": r["turn_count"],
-            "updatedAt": r["updated_at"]
-        })
-    conn.close()
+        detail = _get_session_detail_sync(r["id"])
+        if detail:
+            results.append(detail)
     return results
 
 
@@ -349,6 +335,17 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
 
     conn.close()
 
+    # Build read-back summary text for confirmation card
+    read_back_text = f"{s_row['name']} जी, क्या आपकी तकलीफ़ की जानकारी सही है?"
+    if s_row["id"] == "OPD-104":
+        read_back_text = "रमेश जी, मैंने यह समझा: 3 दिन से बुखार है, थोड़ा सर दर्द और चक्कर आ रहे हैं, और कल रात पैरासिटामोल 500mg ली थी। क्या यह सही है?"
+    elif s_row["id"] == "OPD-112":
+        read_back_text = "अरविंद जी, सीने में तेज दर्द और बाएँ हाथ में खिंचाव की शिकायत है। यह आपातकालीन स्थिति हो सकती है।"
+    elif soap.get("subjective", {}).get("chiefComplaint"):
+        cc_term = soap["subjective"]["chiefComplaint"].get("hinglish") or soap["subjective"]["chiefComplaint"].get("term") or "तकलीफ़"
+        dur = soap["subjective"].get("duration") or "कुछ समय"
+        read_back_text = f"{s_row['name']} जी, मैंने समझा: {dur} से {cc_term} की परेशानी है। क्या यह विवरण सही है?"
+
     return {
         "id": s_row["id"],
         "token": s_row["token"],
@@ -362,6 +359,7 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
         "queueBadge": "COMPLETED" if s_row["state"] == "COMPLETED" else ("EMERGENCY STAT" if s_row["triage"] == "emergency" else ("Urgent Priority" if s_row["triage"] == "urgent" else "Routine Queue")),
         "triageTitle": s_row["triage_title"],
         "triageRationale": s_row["triage_rationale"],
+        "readBackText": read_back_text,
         "messages": messages,
         "soap": soap,
         "auditFeed": audit_feed,

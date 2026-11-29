@@ -60,22 +60,22 @@ export default function PatientScreen({ onLogout }) {
   // Auto-scroll chat
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeCase.messages]);
+  }, [activeCase?.messages]);
 
   // Patient Next-Call Audio Chime & Announcement
   useEffect(() => {
     if (calledPatient) {
       const isTarget =
-        calledPatient.token === activeCase.token ||
+        calledPatient.token === activeCase?.token ||
         currentUser?.token === calledPatient.token ||
-        calledPatient.caseId === activeCase.id;
+        calledPatient.caseId === activeCase?.id;
 
       if (isTarget) {
         const text = `टोकन नंबर ${calledPatient.token}, कृपया ${calledPatient.room} में डॉक्टर ${calledPatient.doctor} के पास आएं।`;
         speechService.speak(text, 'hi-IN');
       }
     }
-  }, [calledPatient, activeCase.token, activeCase.id, currentUser?.token]);
+  }, [calledPatient, activeCase?.token, activeCase?.id, currentUser?.token]);
 
   // Audio waveform animation loop
   useEffect(() => {
@@ -206,9 +206,9 @@ export default function PatientScreen({ onLogout }) {
 
   const currentStep = readBackStatus === 'confirmed' ? 3 : voiceState === 'listening' ? 1 : 2;
 
-  const patientName = currentUser?.name || activeCase.name || 'Ramesh Kumar';
-  const patientToken = currentUser?.token || activeCase.token || 'OPD #104';
-  const patientMobile = currentUser?.mobile || activeCase.mobile || '+91 98765 43210';
+  const patientName = currentUser?.name || activeCase?.name || 'Ramesh Kumar';
+  const patientToken = currentUser?.token || activeCase?.token || 'OPD #104';
+  const patientMobile = currentUser?.mobile || activeCase?.mobile || '+91 98765 43210';
   const assignedDoctor = currentUser?.assignedDoctor || 'Dr. Rajesh Mehta';
   const assignedRoom = currentUser?.assignedRoom || 'OPD Room #3';
 
@@ -439,7 +439,7 @@ export default function PatientScreen({ onLogout }) {
 
         {/* 4. Bilingual Conversational Speech Stream */}
         <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex flex-col gap-gutter-sm max-h-72 overflow-y-auto">
-          {activeCase.messages.map((msg) => {
+          {(activeCase?.messages || []).map((msg) => {
             const isPatient = msg.sender === 'patient';
             return (
               <div
@@ -510,7 +510,7 @@ export default function PatientScreen({ onLogout }) {
           </div>
 
           <p className="font-devanagari text-title-md text-on-surface mb-gutter-md leading-relaxed">
-            &ldquo;{activeCase.readBackText}&rdquo;
+            &ldquo;{activeCase?.readBackText || 'सत्यापन विवरण लोड हो रहा है...'}&rdquo;
           </p>
 
           <div className="grid grid-cols-2 gap-gutter-sm">
