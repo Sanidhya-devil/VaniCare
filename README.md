@@ -76,6 +76,20 @@ Original Stitch design prototypes are preserved under [docs/prototypes/](file://
 
 ## 🚀 Quickstart Guide
 
+### ⚡ 1-Click Launch (Recommended)
+
+Start both the FastAPI backend (port 8000) and the Vite frontend (port 5173) simultaneously:
+
+`powershell
+# Run the 1-click launcher in PowerShell:
+.\start-dev.ps1
+
+# Or double-click run-dev.bat in Windows Explorer!
+`
+This automatically starts both servers, performs health checks, and opens VaniCare at http://localhost:5173/?view=split.
+
+---
+
 ### Prerequisites
 - **Python:** 3.11 or 3.12 (Python 3.12 recommended)
 - **Node.js:** v18+ or v20+ (with `npm`)
