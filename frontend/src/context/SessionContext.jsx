@@ -662,13 +662,16 @@ export function SessionProvider({ children }) {
       }
     });
 
-    client.on("soap_update", (soapData) => {
-      if (!soapData) return;
+    client.on("soap_update", (packet) => {
+      if (!packet) return;
+      const soapData = packet.data || packet;
+      const incomingReadBack = packet.read_back_text;
       setCases((prev) =>
         prev.map((c) => {
           if (c.id !== activeCaseId) return c;
           return {
             ...c,
+            readBackText: incomingReadBack || c.readBackText,
             soap: {
               ...c.soap,
               subjective: {

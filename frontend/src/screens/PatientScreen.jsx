@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Mic,
   MicOff,
@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
 import { audioVisualizer } from '../utils/audio.js';
 import { speechService } from '../utils/speech.js';
+import { generateReadBackSummary } from '../utils/summary.js';
 
 export const PATIENT_SYMPTOMS = [
   { id: 'bukhar', hi: 'बुखार', en: 'Bukhar', clinical: 'Fever', icon: Thermometer },
@@ -207,11 +208,16 @@ export default function PatientScreen({ onLogout }) {
 
   const currentStep = readBackStatus === 'confirmed' ? 3 : voiceState === 'listening' ? 1 : 2;
 
-  const patientName = currentUser?.name || activeCase?.name || 'Ramesh Kumar';
+  const patientName = currentUser?.name || activeCase?.name || 'मरीज़';
   const patientToken = currentUser?.token || activeCase?.token || 'OPD #104';
   const patientMobile = currentUser?.mobile || activeCase?.mobile || '+91 98765 43210';
   const assignedDoctor = currentUser?.assignedDoctor || 'Dr. Rajesh Mehta';
   const assignedRoom = currentUser?.assignedRoom || 'OPD Room #3';
+
+  // Live dynamic read-back confirmation summary generated from current SOAP fields
+  const dynamicSummary = useMemo(() => {
+    return generateReadBackSummary(activeCase?.soap, patientName) || activeCase?.readBackText;
+  }, [activeCase?.soap, patientName, activeCase?.readBackText]);
 
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
@@ -512,16 +518,27 @@ export default function PatientScreen({ onLogout }) {
               <ShieldCheck className="w-4 h-4 text-primary" />
               <span>सत्यापन (Verbal Confirmation Check)</span>
             </span>
-            {readBackStatus === 'confirmed' && (
-              <span className="inline-flex items-center gap-1 text-routine font-bold text-label-sm bg-routine-container px-2.5 py-0.5 rounded-full">
-                <Check className="w-3.5 h-3.5" />
-                पुष्टि हो चुकी है
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handlePlayAudio(dynamicSummary)}
+                className="inline-flex items-center gap-1 text-label-xs font-semibold px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-primary border border-outline-variant transition-colors"
+                title="Play summary aloud"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>सुनें (Listen)</span>
+              </button>
+              {readBackStatus === 'confirmed' && (
+                <span className="inline-flex items-center gap-1 text-routine font-bold text-label-sm bg-routine-container px-2.5 py-0.5 rounded-full">
+                  <Check className="w-3.5 h-3.5" />
+                  पुष्टि हो चुकी है
+                </span>
+              )}
+            </div>
           </div>
 
           <p className="font-devanagari text-title-md text-on-surface mb-gutter-md leading-relaxed">
-            &ldquo;{activeCase?.readBackText || 'सत्यापन विवरण लोड हो रहा है...'}&rdquo;
+            &ldquo;{dynamicSummary}&rdquo;
           </p>
 
           <div className="grid grid-cols-2 gap-gutter-sm">

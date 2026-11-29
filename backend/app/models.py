@@ -32,6 +32,7 @@ class LanguagePref(str, Enum):
 class ClinicalTerm(BaseModel):
     clinical: str = Field(..., description="Standardized English clinical term (e.g. fever, presyncope)")
     original: str = Field(..., description="Verbatim spoken vernacular word (e.g. bukhar, chakkar aana)")
+    hinglish: Optional[str] = Field(default=None, description="Vernacular transliterated keyword (e.g. bukhar)")
     ambiguous: bool = Field(default=False, description="Whether term has multiple clinical interpretations")
     needs_clarification: bool = Field(default=False, description="Flagged for conversational follow-up")
 

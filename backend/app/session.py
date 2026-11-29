@@ -19,6 +19,41 @@ from app import database
 SESSION_TTL_SECONDS = 900  # 15 minutes
 
 
+def generate_readback_summary(soap: SOAPCard, patient_name: str = "मरीज़") -> str:
+    """Formulates dynamic verbal Hindi read-back summary matching live extracted SOAP fields."""
+    subj = soap.S
+    parts = []
+
+    # 1. Chief Complaint & Duration
+    cc = None
+    if subj.chief_complaint:
+        cc = getattr(subj.chief_complaint, "hinglish", None) or getattr(subj.chief_complaint, "clinical", None) or getattr(subj.chief_complaint, "original", None)
+    dur = ""
+    if subj.duration and subj.duration.lower() not in ["pending", "none", "—"]:
+        dur_clean = subj.duration.replace("days", "दिन").replace("day", "दिन").replace("hours", "घंटे").replace("hour", "घंटे").replace("weeks", "हफ्ते")
+        dur = f"{dur_clean} से "
+
+    if cc:
+        parts.append(f"{dur}{cc} की तकलीफ़ है")
+
+    # 2. Associated Symptoms
+    if subj.associated_symptoms:
+        assoc = [getattr(s, "hinglish", None) or getattr(s, "clinical", None) or getattr(s, "original", "") for s in subj.associated_symptoms if s]
+        assoc = [a for a in assoc if a]
+        if assoc:
+            parts.append(f"साथ ही {', '.join(assoc)} भी महसूस हो रहा है")
+
+    # 3. Medications
+    if subj.medications:
+        meds = ", ".join(subj.medications) if isinstance(subj.medications, list) else str(subj.medications)
+        if meds and "none" not in meds.lower() and "pending" not in meds.lower():
+            parts.append(f"और दवा में {meds} ली है")
+
+    if parts:
+        return f"{patient_name} जी, मैंने यह समझा: {', '.join(parts)}। क्या यह विवरण बिल्कुल सही है?"
+    return f"{patient_name} जी, कृपया अपनी तकलीफ़ बोलकर बताएं।"
+
+
 class SessionManager:
     """
     RAM-only ephemeral session registry with zero disk persistence.
@@ -211,6 +246,8 @@ class SessionManager:
                 session.soap, session.turn_count
             )
 
+            readback_summary = generate_readback_summary(session.soap, session.patient_name)
+
             if next_hinglish and session.turn_count < 3:
                 session.state = SessionState.ASKING
                 # 6. Safety Validation
@@ -221,6 +258,7 @@ class SessionManager:
                     "rationale": session.soap.A.reason,
                     "assistant_text": safe_q,
                     "assistant_hindi": next_hindi,
+                    "read_back_text": readback_summary,
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
@@ -229,15 +267,13 @@ class SessionManager:
             else:
                 # Read-Back Confirmation Step
                 session.state = SessionState.CONFIRMING
-                cc = session.soap.S.chief_complaint.clinical if session.soap.S.chief_complaint else "bukhar"
-                dur = session.soap.S.duration or "kuch din"
-                readback_hi = f"Maine ye samjha: {dur} se {cc} hai. Sahi hai?"
                 res = {
                     "state": SessionState.CONFIRMING.value,
                     "urgency": session.soap.A.urgency.value,
                     "rationale": session.soap.A.reason,
-                    "assistant_text": readback_hi,
-                    "assistant_hindi": readback_hi,
+                    "assistant_text": readback_summary,
+                    "assistant_hindi": readback_summary,
+                    "read_back_text": readback_summary,
                     "is_readback": True,
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]

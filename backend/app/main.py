@@ -248,7 +248,8 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     # Send SOAP Card Update
                     await websocket.send_json({
                         "type": "soap_update",
-                        "data": turn_res.get("soap")
+                        "data": turn_res.get("soap"),
+                        "read_back_text": turn_res.get("read_back_text")
                     })
 
                     # Send Urgency Update
