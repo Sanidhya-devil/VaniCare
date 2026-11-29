@@ -44,13 +44,13 @@ export default function WaveformCanvas({ voiceState, frequencyData }) {
         const y = (height - amp) / 2;
 
         if (voiceState === 'listening') {
-          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#0EA5E9';
+          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#10B981';
         } else if (voiceState === 'processing') {
           ctx.fillStyle = '#D97706';
         } else if (voiceState === 'speaking') {
-          ctx.fillStyle = '#0369A1';
+          ctx.fillStyle = '#047857';
         } else {
-          ctx.fillStyle = '#CBD5E1';
+          ctx.fillStyle = '#D4E7DC';
         }
 
         ctx.beginPath();

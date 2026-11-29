@@ -528,7 +528,7 @@ export default function DoctorScreen({ onLogout }) {
                     S — Subjective
                   </h4>
                   <span className="text-body-sm text-outline italic">
-                    Click blue chip for Hindi verbatim quote
+                    Click green chip for Hindi verbatim quote
                   </span>
                 </div>
 

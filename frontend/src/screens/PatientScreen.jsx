@@ -153,13 +153,13 @@ export default function PatientScreen({ onLogout }) {
         const y = (height - amp) / 2;
 
         if (voiceState === 'listening') {
-          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#0EA5E9';
+          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#10B981';
         } else if (voiceState === 'processing') {
           ctx.fillStyle = '#D97706';
         } else if (voiceState === 'speaking') {
-          ctx.fillStyle = '#0369A1';
+          ctx.fillStyle = '#047857';
         } else {
-          ctx.fillStyle = '#CBD5E1';
+          ctx.fillStyle = '#D4E7DC';
         }
 
         ctx.beginPath();
@@ -277,7 +277,7 @@ export default function PatientScreen({ onLogout }) {
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
       {/* 1. Top Personalized Patient Navigation Bar */}
-      <header className="bg-surface-container-lowest border-b border-outline-variant px-gutter-md md:px-gutter-xl py-3 shadow-2xs">
+      <header className="bg-surface-container-lowest border-b-2 border-primary/20 px-gutter-md md:px-gutter-xl py-3 shadow-2xs">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-gutter-md flex-wrap">
           {/* Brand + Active Patient Badge */}
           <div className="flex items-center gap-gutter-md">
@@ -448,7 +448,7 @@ export default function PatientScreen({ onLogout }) {
         </div>
 
         {/* 3. Hero Voice Ingestion Centerpiece */}
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-3xl p-gutter-xl shadow-xs flex flex-col items-center gap-gutter-md">
+        <div className="bg-surface-container-lowest border-2 border-primary/25 rounded-3xl p-gutter-xl shadow-sm flex flex-col items-center gap-gutter-md bg-gradient-to-b from-white via-white to-primary-container/20">
           {/* 96px Pulsing Mic Button */}
           <div className="relative flex items-center justify-center w-32 h-32">
             {voiceState === 'listening' && (

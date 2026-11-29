@@ -19,7 +19,7 @@
 }
 
 @keyframes flashHighlight {
-  0% { background-color: rgba(224, 242, 254, 0.8); }
+  0% { background-color: rgba(209, 250, 229, 0.85); }
   100% { background-color: transparent; }
 }
 
@@ -48,9 +48,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D4E7DC;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #A7F3D0;
 }
