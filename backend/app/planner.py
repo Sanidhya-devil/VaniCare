@@ -35,6 +35,42 @@ FOLLOW_UP_TEMPLATES = {
     ),
 }
 
+# Symptom-specific clinically tailored follow-up questions
+SYMPTOM_SPECIFIC_QUESTIONS = {
+    "vomiting": (
+        "Ulti kitni baar hui hai, aur kya pet mein dard ya chakkar bhi aa rahe hain?",
+        "उल्टी कितनी बार हुई है, और क्या पेट में दर्द या चक्कर भी आ रहे हैं?"
+    ),
+    "fever": (
+        "Bukhar kitne din se hai, aur kya thand ya kampkampi bhi chhoot rahi hai?",
+        "बुखार कितने दिन से है, और क्या ठंड या कंपकंपी भी छूट रही है?"
+    ),
+    "pyrexia": (
+        "Bukhar kitne din se hai, aur kya thand ya kampkampi bhi chhoot rahi hai?",
+        "बुखार कितने दिन से है, और क्या ठंड या कंपकंपी भी छूट रही है?"
+    ),
+    "cough": (
+        "Khaansi sookhi hai ya balgam aa raha hai? Yeh kitne din se ho rahi hai?",
+        "खांसी सूखी है या बलगम आ रहा है? यह कितने दिन से हो रही है?"
+    ),
+    "headache": (
+        "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?",
+        "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?"
+    ),
+    "abdominal pain": (
+        "Pet mein dard kis jagah hai, aur kya ulti ya dast bhi ho rahe hain?",
+        "पेट में दर्द किस जगह है, और क्या उल्टी या दस्त भी हो रहे हैं?"
+    ),
+    "dizziness": (
+        "Chakkar kab se aa rahe hain? Kya khade hone par andhera chaata hai?",
+        "चक्कर कब से आ रहे हैं? क्या खड़े होने पर अंधेरा छाता है या घबराहट होती है?"
+    ),
+    "weakness": (
+        "Kamzori kitne din se hai? Kya khana peena theek se ho raha hai?",
+        "कमजोरी कितने दिन से है? क्या खाना-पीना ठीक से हो रहा है?"
+    ),
+}
+
 
 class QuestionPlanner:
     """
@@ -136,7 +172,14 @@ Rules:
         if ai_question:
             return ai_question
 
-        # Deterministic fallback
+        # Symptom-specific question if duration is missing
+        if missing == "duration" and soap.S.chief_complaint:
+            cc_lower = soap.S.chief_complaint.clinical.lower()
+            for sym_k, sym_q in SYMPTOM_SPECIFIC_QUESTIONS.items():
+                if sym_k in cc_lower:
+                    return sym_q
+
+        # Deterministic template fallback
         hinglish, hindi = FOLLOW_UP_TEMPLATES.get(
             missing,
             ("Kya aap kuch aur batana chahte hain?", "क्या आप कुछ और बताना चाहते हैं?")

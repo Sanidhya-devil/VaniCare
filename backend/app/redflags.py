@@ -11,38 +11,54 @@ from app.models import UrgencyLevel
 RED_FLAG_PATTERNS: Dict[str, List[str]] = {
     "cardiac": [
         r"seene\s+mein\s+(?:tez\s+)?(?:dard|jakdan|bhaari\s*pan|dabav|pressure)",
+        r"सीने\s*में\s*(?:बहुत\s*)?(?:तेज़|तेज\s*)?(?:दर्द|जकड़न|भारीपन|दबाव)",
+        r"छाती\s*में\s*(?:बहुत\s*)?(?:तेज़|तेज\s*)?(?:दर्द|जकड़न)",
         r"chest\s+(?:pain|pressure|tightness|heaviness)",
         r"baayein\s+(?:haath|kandhe|kandha)\s+mein\s+(?:dard|radiation)",
+        r"बाएं\s*(?:हाथ|कंधे)\s*में\s*दर्द",
         r"left\s+arm\s+pain",
         r"(?:thanda\s+)?paseena\s+aa\s+raha\s+hai",
+        r"ठंडा\s*पसीना",
         r"diaphoresis",
         r"angina",
     ],
     "breathing": [
         r"(?:bahut\s+tez\s+)?saans\s+(?:phool\s+rahi|nahi\s+aa\s+rahi|ruk\s+rahi)",
-        r"dam\s+ghut\s+raha",
+        r"साँ?स\s*(?:फूल\s*रही|नहीं\s*आ\s*रही|रुक\s*रही|में\s*(?:बहुत\s*)?दिक्कत)",
+        r"दम\s+ghut\s+raha",
+        r"दम\s*घुट\s*रहा",
         r"severe\s+(?:breathlessness|dyspnea|shortness\s+of\s+breath)",
         r"choking",
         r"stridor",
     ],
     "neuro": [
         r"behoshi|unconscious|fainting|altered\s+sensorium",
+        r"बेहोश|बेहोशी|अचेत",
         r"hosh\s+kho\s+baith|chitt\s+ho\s+gaya",
+        r"होश\s*खो",
         r"faalij|paralysis|stroke|face\s+drooping",
+        r"लकवा|फालिज",
         r"awaaz\s+ladkhada\s+rahi|slurred\s+speech",
+        r"आवाज़\s*लड़खड़ा",
     ],
     "bleeding": [
         r"khoon\s+ki\s+ulti|vomiting\s+blood|hematemesis",
+        r"खून\s*की\s*उल्टी",
         r"severe\s+bleeding|bahut\s+zyada\s+khoon",
+        r"बहुत\s*(?:ज़्यादा\s*)?खून",
         r"kala\s+paikhana|black\s+stool|melena",
+        r"काला\s*मल",
     ],
     "seizure": [
         r"daura|daure|fits|convulsion|mirgi",
+        r"दौरा|दौरे|मिर्गी|झटके",
         r"jhatke\s+aa\s+rahe",
     ],
     "poisoning_shock": [
         r"zeher\s+kha\s+liya|poison",
+        r"ज़हर|जहर",
         r"saanp\s+ne\s+kaata|snake\s+bite",
+        r"साँप\s*ने\s*काटा|सांप",
         r"anaphylaxis|chhaale\s+gale\s+mein",
     ]
 }
@@ -51,20 +67,25 @@ RED_FLAG_PATTERNS: Dict[str, List[str]] = {
 NEGATION_PATTERNS = [
     r"\bnahi\s+hai\b",
     r"\bnahin\s+hai\b",
+    r"नहीं\s*है",
     r"\bkoi\s+dard\s+nahi\b",
+    r"कोई\s*दर्द\s*नहीं",
     r"\bno\s+pain\b",
     r"\bno\s+chest\s+pain\b",
     r"\bdard\s+nahi\s+hai\b",
+    r"दर्द\s*नहीं\s*है",
     r"\bchakkar\s+nahi\s+hai\b",
+    r"चक्कर\s*नहीं",
     r"\babsent\b",
 ]
 
 URGENT_PATTERNS = [
     r"4\s+din\s+se|5\s+din\s+se|halke\s+chakkar",
-    r"elderly|mataji|buzurg",
-    r"high\s+fever|bahut\s+tez\s+bukhar",
-    r"lagaataar\s+ulti|persistent\s+vomiting",
-    r" dehydration|pani\s+ki\s+kami",
+    r"[45]\s*दिन\s*से",
+    r"elderly|mataji|buzurg|बुजुर्ग|माताजी",
+    r"high\s+fever|bahut\s+tez\s+bukhar|बहुत\s*तेज\s*बुखार",
+    r"lagaataar\s+ulti|persistent\s+vomiting|लगातार\s*उल्टी",
+    r" dehydration|pani\s+ki\s+kami|पानी\s*की\s*कमी",
 ]
 
 

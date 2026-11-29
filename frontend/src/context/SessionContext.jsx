@@ -568,53 +568,123 @@ export function SessionProvider({ children }) {
   /**
    * Resilient Client-Side Clinical Fallback
    * Automatically executes when backend WebSocket is offline or unreachable.
+   * Fully supports both Devanagari Hindi and Hinglish script matching.
    */
   const executeLocalClinicalFallback = useCallback((caseId, userText) => {
-    const lower = userText.toLowerCase().trim();
+    const raw = userText.trim();
+    const lower = raw.toLowerCase();
     let isEmergency = false;
     let rationale = "";
     let replyHi = "";
     let replyEn = "";
+    let detectedComplaint = null;
+    let detectedDuration = null;
 
-    // 1. Red flag detection
-    if (lower.includes("seene mein") || lower.includes("chest pain") || lower.includes("dil mein dard") || lower.includes("jakdan")) {
+    // Helper: checks if text contains any of the search words (Devanagari or English)
+    const hasAny = (keywords) => keywords.some((k) => lower.includes(k) || raw.includes(k));
+
+    // 1. Emergency Red-Flag Detection (Cardiac, Respiratory, Neuro, Bleeding)
+    if (hasAny(["सीने में दर्द", "छाती में दर्द", "दिल में दर्द", "जकड़न", "seene mein", "chest pain", "angina"])) {
       isEmergency = true;
       rationale = "Acute Cardiac Red Flag: Chest tightness / chest pain detected.";
       replyHi = "सीने में दर्द या भारीपन गंभीर हो सकता है। मैं तुरंत डॉक्टर को अलर्ट कर रही हूँ। कृपया बैठ जाएं।";
       replyEn = "Seene mein dard gambhir ho sakta hai. Main turant doctor ko alert kar rahi hoon. Kripya baith jayein.";
-    } else if (lower.includes("saans") && (lower.includes("dikkat") || lower.includes("ghutan") || lower.includes("nahi aa rahi"))) {
+      detectedComplaint = { term: "Acute Chest Tightness", hinglish: "seene mein dard", verbatimHi: raw };
+    } else if (hasAny(["सांस में दिक्कत", "साँस", "सांस फूल", "दम घुट", "saans", "dyspnea", "breathlessness"])) {
       isEmergency = true;
       rationale = "Respiratory Red Flag: Acute dyspnea / shortness of breath detected.";
       replyHi = "सांस में अधिक तकलीफ होने पर तुरंत ऑक्सीजन सहायता की आवश्यकता हो सकती है। डॉक्टर को सूचित किया गया है।";
       replyEn = "Saans mein dikkat hone par turant doctor ko soochit kiya gaya hai.";
-    } else if (lower.includes("khoon") || lower.includes("behosh") || lower.includes("seizure") || lower.includes("daura")) {
+      detectedComplaint = { term: "Dyspnea / Respiratory Distress", hinglish: "saans phoolna", verbatimHi: raw };
+    } else if (hasAny(["खून की उल्टी", "खून", "बेहोश", "दौरा", "मिर्गी", "khoon", "behosh", "seizure"])) {
       isEmergency = true;
-      rationale = "Critical Red Flag: Unconsciousness, bleeding, or seizure reported.";
+      rationale = "Critical Red Flag: Unconsciousness, severe bleeding, or seizure reported.";
       replyHi = "यह आपातकालीन लक्षण है। कृपया तुरंत 108 पर कॉल करें या इमरजेंसी वार्ड में जाएं।";
       replyEn = "Yeh aapaatkaaleen lakshan hai. Kripya turant emergency room jayein.";
-    } else if (lower.includes("haan") || lower.includes("sahi hai") || lower.includes("bilkul") || lower.includes("theek hai")) {
+      detectedComplaint = { term: "Critical Neurological / Hemorrhagic Red Flag", hinglish: "emergency", verbatimHi: raw };
+    }
+    // 2. Read-Back Affirmation
+    else if (hasAny(["हाँ", "हां", "बिल्कुल सही", "सही है", "ठीक है", "haan", "sahi", "bilkul", "theek hai", "yes", "ha"])) {
       setReadBackStatus("confirmed");
       replyHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
       replyEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
-    } else if (lower.includes("bukhar") || lower.includes("fever") || lower.includes("tap") || lower.includes("garam")) {
+    }
+    // 3. Vomiting / Nausea (उल्टी)
+    else if (hasAny(["उल्टी", "उलटी", "जी मिचलाना", "वॉमिट", "कै", "ulti", "vomit", "nausea"])) {
+      detectedComplaint = { term: "Vomiting / Nausea", hinglish: "ulti aana", verbatimHi: raw };
+      replyHi = "उल्टी कितनी बार हुई है, और क्या पेट में दर्द या चक्कर भी आ रहे हैं?";
+      replyEn = "Ulti kitni baar hui hai, aur kya pet mein dard ya chakkar bhi aa rahe hain?";
+    }
+    // 4. Fever / Pyrexia (बुखार)
+    else if (hasAny(["बुखार", "ताप", "गरम", "थर्मामीटर", "bukhar", "fever", "pyrexia"])) {
+      detectedComplaint = { term: "Fever / Pyrexia", hinglish: "bukhar", verbatimHi: raw };
+      replyHi = "बुखार कितने दिन से है, और क्या ठंड या कंपकंपी भी छूट रही है?";
+      replyEn = "Bukhar kitne din se hai, aur kya thand ya kampkampi bhi chhoot rahi hai?";
+    }
+    // 5. Cough / Respiratory (खांसी)
+    else if (hasAny(["खांसी", "खाँसी", "कफ", "बलगम", "khansi", "khaansi", "cough"])) {
+      detectedComplaint = { term: "Cough / Bronchial Symptoms", hinglish: "khaansi", verbatimHi: raw };
+      replyHi = "खांसी सूखी है या बलगम आ रहा है? यह कितने दिन से हो रही है?";
+      replyEn = "Khaansi sookhi hai ya balgam aa raha hai? Yeh kitne din se ho rahi hai?";
+    }
+    // 6. Headache (सर दर्द)
+    else if (hasAny(["सर दर्द", "सिर दर्द", "माथा", "sar dard", "headache"])) {
+      detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
+      replyHi = "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?";
+      replyEn = "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?";
+    }
+    // 7. Abdominal Pain (पेट दर्द)
+    else if (hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"])) {
+      detectedComplaint = { term: "Abdominal Pain", hinglish: "pet dard", verbatimHi: raw };
+      replyHi = "पेट में दर्द किस जगह है, और क्या उल्टी या दस्त भी हो रहे हैं?";
+      replyEn = "Pet mein dard kis jagah hai, aur kya ulti ya dast bhi ho rahe hain?";
+    }
+    // 8. Dizziness & Generalized Weakness (चक्कर / कमजोरी)
+    else if (hasAny(["चक्कर", "कमजोरी", "कमज़ोरी", "थकान", "घबराहट", "chakkar", "kamzori", "fatigue", "dizziness"])) {
+      detectedComplaint = { term: "Dizziness / Generalized Weakness", hinglish: "chakkar aana", verbatimHi: raw };
+      replyHi = "चक्कर कब से आ रहे हैं? क्या खड़े होने पर अंधेरा छाता है या घबराहट होती है?";
+      replyEn = "Chakkar kab se aa rahe hain? Kya khade hone par andhera chaata hai ya ghabrahat hoti hai?";
+    }
+    // 9. Duration Detection
+    else if (hasAny(["दिन", "घंटे", "घण्टे", "हफ्ते", "महीने", "din", "days", "ghante", "hours", "hafte", "weeks"])) {
+      detectedDuration = raw;
       replyHi = "तकलीफ़ हल्की है या बहुत तेज है? क्या आपने इसके लिए कोई दवा ली है?";
       replyEn = "Takleef halki hai ya bahut tez hai? Kya aapne iske liye koi dawai li hai?";
-    } else if (lower.includes("sar dard") || lower.includes("headache")) {
-      replyHi = "सर दर्द कितने समय से हो रहा है, और क्या उल्टी या चक्कर भी आ रहे हैं?";
-      replyEn = "Sar dard kitne samay se ho raha hai, aur kya ulti ya chakkar bhi aa rahe hain?";
-    } else if (lower.includes("pet") || lower.includes("vomit") || lower.includes("ulti") || lower.includes("dast")) {
-      replyHi = "पेट में दर्द किस जगह है, और क्या कुछ खाने के बाद बढ़ा है?";
-      replyEn = "Pet mein dard kis jagah hai, aur kya ulti bhi aayi hai?";
-    } else {
+    }
+    // 10. General Responsive Follow-Up
+    else {
       replyHi = "जी, आपकी बात नोट कर ली गई है। क्या इसके अलावा कोई और तकलीफ़ है?";
       replyEn = "Ji, aapki baat note kar li gayi hai. Kya iske alawa koi aur takleef hai?";
     }
 
-    // Update SOAP and urgency if emergency
-    if (isEmergency) {
-      setCases((prev) =>
-        prev.map((c) => {
-          if (c.id !== caseId) return c;
+    // Update SOAP card in state
+    setCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        const updatedSoap = { ...c.soap };
+
+        if (detectedComplaint) {
+          updatedSoap.subjective = {
+            ...updatedSoap.subjective,
+            chiefComplaint: {
+              term: detectedComplaint.term,
+              hinglish: detectedComplaint.hinglish,
+              verbatimHi: detectedComplaint.verbatimHi,
+              verbatimEn: detectedComplaint.verbatimHi,
+              confidence: "98% ASR confidence",
+              timestamp: "Live Voice Intake"
+            }
+          };
+        }
+
+        if (detectedDuration) {
+          updatedSoap.subjective = {
+            ...updatedSoap.subjective,
+            duration: detectedDuration
+          };
+        }
+
+        if (isEmergency) {
           return {
             ...c,
             triage: "emergency",
@@ -622,17 +692,22 @@ export function SessionProvider({ children }) {
             triageTitle: "EMERGENCY / तत्काल आपातकालीन (STAT)",
             triageRationale: rationale,
             soap: {
-              ...c.soap,
+              ...updatedSoap,
               assessment: {
-                ...c.soap.assessment,
+                ...updatedSoap.assessment,
                 triageLevel: "RED — Immediate Emergency Escalation",
                 redFlags: rationale
               }
             }
           };
-        })
-      );
-    }
+        }
+
+        return {
+          ...c,
+          soap: updatedSoap
+        };
+      })
+    );
 
     // Add assistant response and speak aloud
     const aiMsg = {

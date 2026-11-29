@@ -184,35 +184,37 @@ Strict safety rules:
                         if not any(s.clinical == term.clinical for s in soap.S.associated_symptoms):
                             soap.S.associated_symptoms.append(term)
 
-        # 2. Duration Extraction
+        # 2. Duration Extraction (Supports Devanagari and Latin)
+        devanagari_nums = {
+            "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5",
+            "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9"
+        }
         dur_match = re.search(
-            r"(\d+\s*(?:din|days?|ghante?|hours?|hafte?|weeks?|mahine?|months?))",
+            r"(\d+|एक|दो|तीन|चार|पांच|पाँच)\s*(दिन|din|days?|घंटे|घण्टे|ghante?|hours?|हफ्ते|hafte?|weeks?|महीने|mahine?|months?)",
             lower_text
         )
         if dur_match:
-            raw_dur = dur_match.group(1)
-            # Standardize e.g. "3 din" -> "3 days"
-            num_match = re.search(r"\d+", raw_dur)
-            if num_match:
-                n = num_match.group(0)
-                if "ghant" in raw_dur or "hour" in raw_dur:
-                    soap.S.duration = f"{n} hours"
-                elif "haft" in raw_dur or "week" in raw_dur:
-                    soap.S.duration = f"{n} weeks"
-                else:
-                    soap.S.duration = f"{n} days"
+            raw_n = dur_match.group(1)
+            unit = dur_match.group(2)
+            n = devanagari_nums.get(raw_n, raw_n)
+            if any(u in unit for u in ["ghant", "hour", "घंटे", "घण्टे"]):
+                soap.S.duration = f"{n} hours"
+            elif any(u in unit for u in ["haft", "week", "हफ्ते"]):
+                soap.S.duration = f"{n} weeks"
+            else:
+                soap.S.duration = f"{n} days"
 
-        # 3. Severity Extraction
-        if any(w in lower_text for w in ["bahut tez", "severe", "crushing", "asahan"]):
+        # 3. Severity Extraction (Supports Devanagari and Latin)
+        if any(w in lower_text for w in ["bahut tez", "severe", "crushing", "asahan", "बहुत तेज", "असहनीय", "गंभीर", "काफी तेज"]):
             soap.S.severity = "Severe"
-        elif any(w in lower_text for w in ["thoda tez", "moderate", "theek theek"]):
+        elif any(w in lower_text for w in ["thoda tez", "moderate", "theek theek", "मध्यम", "थोड़ा तेज"]):
             soap.S.severity = "Moderate"
-        elif any(w in lower_text for w in ["halka", "mild", "thoda"]):
+        elif any(w in lower_text for w in ["halka", "halki", "mild", "thoda", "हल्का", "हल्की", "थोड़ा", "थोड़ी"]):
             soap.S.severity = "Mild"
 
         # 4. Medication Extraction
         med_matches = re.findall(
-            r"\b(paracetamol|crocin|dolo|metformin|azithromycin|cetirizine|combiflam|bp ki goli|sugar ki goli)\b",
+            r"\b(paracetamol|crocin|dolo|metformin|azithromycin|cetirizine|combiflam|bp ki goli|sugar ki goli|पैरासिटामोल|क्रोसिन|डोलो)\b",
             lower_text
         )
         for m in med_matches:
@@ -221,11 +223,11 @@ Strict safety rules:
                 soap.S.medications.append(capitalized)
 
         # 5. Allergies Extraction
-        if "allergy nahi" in lower_text or "koi allergy nahi" in lower_text:
+        if any(w in lower_text for w in ["allergy nahi", "koi allergy nahi", "एलर्जी नहीं", "कोई एलर्जी नहीं"]):
             if "No known drug allergies" not in soap.S.allergies:
                 soap.S.allergies.append("No known drug allergies")
-        elif "allergy hai" in lower_text or "reaction" in lower_text:
-            allergy_match = re.search(r"(\w+)\s+se\s+allergy", lower_text)
+        elif "allergy hai" in lower_text or "reaction" in lower_text or "एलर्जी है" in lower_text:
+            allergy_match = re.search(r"(\w+)\s+(?:se\s+)?allergy", lower_text)
             if allergy_match:
                 soap.S.allergies.append(f"{allergy_match.group(1).title()} allergy")
 

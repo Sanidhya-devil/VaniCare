@@ -21,11 +21,17 @@ class SymptomMapper:
     def load_lexicon(self):
         if LEXICON_FILE.exists():
             with open(LEXICON_FILE, "r", encoding="utf-8") as f:
-                self.lexicon = json.load(f)
+                raw = json.load(f)
+            self.lexicon = {}
+            for k, entry in raw.items():
+                self.lexicon[k.lower()] = entry
+                hi = entry.get("hindi", "").strip().lower()
+                if hi:
+                    self.lexicon[hi] = entry
 
     def map_term(self, vernacular_term: str) -> Optional[ClinicalTerm]:
         """
-        Maps a vernacular phrase to a ClinicalTerm with ambiguity flags.
+        Maps a vernacular phrase (in either Devanagari Hindi or Hinglish) to a ClinicalTerm.
         """
         clean_key = vernacular_term.strip().lower()
 
@@ -34,6 +40,7 @@ class SymptomMapper:
             entry = self.lexicon[clean_key]
             return ClinicalTerm(
                 clinical=entry["clinical"],
+                hinglish=clean_key,
                 original=f"{vernacular_term} ({entry.get('hindi', '')})",
                 ambiguous=entry.get("ambiguous", False),
                 needs_clarification=entry.get("ambiguous", False)
@@ -44,6 +51,7 @@ class SymptomMapper:
             if key in clean_key or clean_key in key:
                 return ClinicalTerm(
                     clinical=entry["clinical"],
+                    hinglish=key,
                     original=f"{vernacular_term} ({entry.get('hindi', '')})",
                     ambiguous=entry.get("ambiguous", False),
                     needs_clarification=entry.get("ambiguous", False)
@@ -53,16 +61,16 @@ class SymptomMapper:
 
     def is_negated(self, text: str, match_start: int, match_end: int) -> bool:
         """
-        Scans window around symptom match for negation (e.g. 'dard nahi hai', 'koi khansi nahi').
+        Scans window around symptom match for negation (Hinglish and Devanagari).
         """
         after_win = text[match_end : min(len(text), match_end + 30)].lower()
         before_win = text[max(0, match_start - 30) : match_start].lower()
 
-        # Direct negation following symptom (e.g. "dard nahi", "dard nahi hai")
-        if re.search(r"^\s*(?:bhi\s+)?nah?i\b", after_win):
+        # Direct negation following symptom (e.g. "dard nahi", "दर्द नहीं है")
+        if re.search(r"^\s*(?:bhi\s+)?nah?i\b", after_win) or re.search(r"^\s*(?:भी\s+)?नहीं", after_win):
             return True
-        # Preceding negation (e.g. "koi dard nahi")
-        if re.search(r"\b(?:koi|kisi)\b", before_win) and re.search(r"\bnah?i\b", after_win):
+        # Preceding negation (e.g. "koi dard nahi", "कोई दर्द नहीं")
+        if (re.search(r"\b(?:koi|kisi)\b", before_win) or re.search(r"(?:कोई|किसी)", before_win)) and (re.search(r"\bnah?i\b", after_win) or re.search(r"नहीं", after_win)):
             return True
         if re.search(r"\b(?:no|without)\b", before_win):
             return True
