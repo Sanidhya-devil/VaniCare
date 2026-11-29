@@ -108,16 +108,16 @@ Strict safety rules:
             cc = data.get("chief_complaint")
             if cc and cc.get("clinical"):
                 term = ClinicalTerm(
-                    clinical=cc.get("clinical", "Fever"),
-                    hinglish=cc.get("hinglish", "bukhar"),
+                    clinical=cc.get("clinical", "Symptom"),
+                    hinglish=cc.get("hinglish", "takleef"),
                     verbatim=cc.get("verbatim", text),
                     confidence=float(cc.get("confidence", 0.95))
                 )
-                if not soap.S.chief_complaint:
-                    soap.S.chief_complaint = term
-                else:
-                    if not any(s.clinical == term.clinical for s in soap.S.associated_symptoms):
-                        soap.S.associated_symptoms.append(term)
+                # Spoken symptom becomes chief complaint
+                soap.S.chief_complaint = term
+                soap.S.associated_symptoms = [
+                    s for s in soap.S.associated_symptoms if s.clinical.lower() != term.clinical.lower()
+                ]
 
             # Merge associated symptoms
             for s in data.get("associated_symptoms", []):
@@ -188,17 +188,28 @@ Strict safety rules:
         is_exclusive = bool(re.search(r"\b(?:only|just|sirf|keval|सिर्फ|केवल)\b", lower_text))
 
         if extracted_terms:
-            if not soap.S.chief_complaint or is_exclusive:
-                soap.S.chief_complaint = extracted_terms[0]
-                if len(extracted_terms) > 1:
-                    for term in extracted_terms[1:]:
-                        if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
-                            soap.S.associated_symptoms.append(term)
-            else:
-                for term in extracted_terms:
-                    if term.clinical.lower() != soap.S.chief_complaint.clinical.lower():
-                        if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
-                            soap.S.associated_symptoms.append(term)
+            primary_term = extracted_terms[0]
+            # If previous chief complaint was different and not mentioned in current speech,
+            # purge stale mock/pre-seeded symptoms so old Fever doesn't leak into new complaint
+            if soap.S.chief_complaint and soap.S.chief_complaint.clinical.lower() != primary_term.clinical.lower():
+                old_clin = soap.S.chief_complaint.clinical.lower()
+                if not any(k in lower_text for k in [old_clin, "fever", "bukhar", "pyrexia"]):
+                    soap.S.associated_symptoms = [
+                        s for s in soap.S.associated_symptoms
+                        if s.clinical.lower() not in [old_clin, primary_term.clinical.lower()]
+                    ]
+                    if not re.search(r"\d+\s*(?:din|day|ghant|hour|haft|week)", lower_text):
+                        soap.S.duration = ""
+
+            soap.S.chief_complaint = primary_term
+            if len(extracted_terms) > 1:
+                for term in extracted_terms[1:]:
+                    if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
+                        soap.S.associated_symptoms.append(term)
+            soap.S.associated_symptoms = [
+                s for s in soap.S.associated_symptoms
+                if s.clinical.lower() != soap.S.chief_complaint.clinical.lower()
+            ]
         elif not soap.S.chief_complaint and soap.S.associated_symptoms:
             soap.S.chief_complaint = soap.S.associated_symptoms.pop(0)
 

@@ -806,6 +806,24 @@ export function SessionProvider({ children }) {
     const hasVomit = hasAny(["उल्टी", "उलटी", "जी मिचलाना", "वॉमिट", "कै", "ulti", "vomit", "nausea"]);
     const hasAbdominal = hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"]);
     const hasDizziness = hasAny(["चक्कर", "कमजोरी", "कमज़ोरी", "थकान", "घबराहट", "chakkar", "kamzori", "fatigue", "dizziness"]);
+    const hasHandPain =
+      hasAny(["haath", "haathon", "hath", "hand", "hands", "arm", "arms", "wrist", "finger", "हाथ", "कलाई", "बांह"]) &&
+      hasAny(["dard", "pain", "ache", "takleef", "sujan", "soojan", "दर्द", "तकलीफ", "सूजन", "दुख"]);
+    const hasLegPain =
+      hasAny(["pair", "taang", "ghutn", "leg", "legs", "knee", "knees", "foot", "feet", "पैर", "टांग", "घुटना"]) &&
+      hasAny(["dard", "pain", "ache", "takleef", "दर्द", "तकलीफ"]);
+    const hasBackPain =
+      hasAny(["kamar", "peeth", "back", "spine", "कमर", "पीठ"]) &&
+      hasAny(["dard", "pain", "ache", "takleef", "दर्द", "तकलीफ"]);
+    const hasJointPain =
+      hasAny(["jod", "jodon", "joint", "joints", "जोड़", "गठिया"]) &&
+      hasAny(["dard", "pain", "ache", "takleef", "दर्द", "तकलीफ"]);
+    const hasBodyPain =
+      hasAny(["badan", "sharir", "body ache", "body pain", "बदन", "शरीर"]) &&
+      hasAny(["dard", "pain", "ache", "takleef", "दर्द", "तकलीफ"]);
+    const hasThroatPain =
+      hasAny(["gala", "gale", "throat", "गले", "गला"]) &&
+      hasAny(["dard", "kharash", "pain", "sore", "दर्द", "खराश"]);
 
     // 1. Emergency Red-Flag Detection (Cardiac, Respiratory, Neuro, Bleeding)
     if (hasAny(["सीने में दर्द", "छाती में दर्द", "दिल में दर्द", "जकड़न", "seene mein", "chest pain", "angina"])) {
@@ -849,6 +867,42 @@ export function SessionProvider({ children }) {
       detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
       replyHi = "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?";
       replyEn = "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?";
+    }
+    // 5. Hand Pain / Pain in hands (हाथ में दर्द)
+    else if (hasHandPain) {
+      detectedComplaint = { term: "Hand Pain / Arthralgia", hinglish: "haath mein dard", verbatimHi: raw };
+      replyHi = "हाथ में दर्द कितने समय से है, और क्या सूजन है या हिलाने में दिक्कत हो रही है?";
+      replyEn = "Haath mein dard kitne samay se hai, aur kya soojan ya hilane mein dikkat ho rahi hai?";
+    }
+    // 6. Leg / Knee Pain (पैर या घुटने में दर्द)
+    else if (hasLegPain) {
+      detectedComplaint = { term: "Leg Pain / Lower Extremity Pain", hinglish: "pair mein dard", verbatimHi: raw };
+      replyHi = "पैर में दर्द कितने समय से है, और क्या चलने में दिक्कत हो रही है?";
+      replyEn = "Pair mein dard kitne samay se hai, aur kya chalne mein dikkat ho rahi hai?";
+    }
+    // 7. Back Pain (कमर दर्द)
+    else if (hasBackPain) {
+      detectedComplaint = { term: "Back Pain / Lumbago", hinglish: "kamar dard", verbatimHi: raw };
+      replyHi = "कमर दर्द कब से हो रहा है? क्या झुकने या चलने पर दर्द बढ़ जाता है?";
+      replyEn = "Kamar dard kab se ho raha hai? Kya jhukne par dard badhta hai?";
+    }
+    // 8. Joint Pain (जोड़ों में दर्द)
+    else if (hasJointPain) {
+      detectedComplaint = { term: "Joint Pain / Arthralgia", hinglish: "jodon mein dard", verbatimHi: raw };
+      replyHi = "जोड़ों में दर्द कितने दिन से है? क्या सुबह अकड़न या सूजन रहती है?";
+      replyEn = "Jodon mein dard kitne din se hai? Kya subah akad ya soojan rehti hai?";
+    }
+    // 9. Generalized Body Ache (बदन दर्द)
+    else if (hasBodyPain) {
+      detectedComplaint = { term: "Generalized Body Ache / Myalgia", hinglish: "badan dard", verbatimHi: raw };
+      replyHi = "बदन दर्द कितने दिन से है? क्या कमजोरी या हल्का बुखार भी लग रहा है?";
+      replyEn = "Badan dard kitne din se hai? Kya kamzori ya bukhar bhi lag raha hai?";
+    }
+    // 10. Sore Throat (गले में दर्द / खराश)
+    else if (hasThroatPain) {
+      detectedComplaint = { term: "Sore Throat / Pharyngitis", hinglish: "gale mein dard", verbatimHi: raw };
+      replyHi = "गले में दर्द या खराश कितने दिन से है, और क्या निगलने में दिक्कत है?";
+      replyEn = "Gale mein dard ya kharash kitne din se hai, aur kya nigalne mein dikkat hai?";
     }
     // 5. User negates fever without specifying other symptom yet
     else if (feverNegated) {
@@ -933,6 +987,12 @@ export function SessionProvider({ children }) {
               timestamp: "Live Voice Intake"
             }
           };
+          // If the newly stated complaint is NOT fever, remove any stale mock fever
+          if (!detectedComplaint.term.toLowerCase().includes("fever") && !detectedComplaint.term.toLowerCase().includes("pyrexia")) {
+            updatedSoap.subjective.associatedSymptoms = (updatedSoap.subjective.associatedSymptoms || []).filter(
+              (s) => !s.term?.toLowerCase().includes("fever") && !s.term?.toLowerCase().includes("pyrexia")
+            );
+          }
         }
 
         if (detectedDuration) {

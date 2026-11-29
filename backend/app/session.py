@@ -13,6 +13,7 @@ from app.cleaner import process_transcript
 from app.corrections import resolver
 from app.redflags import red_flag_engine
 from app.extractor import extractor
+from app.mapper import symptom_mapper
 from app.planner import question_planner
 from app.validator import safety_validator
 from app import database
@@ -249,8 +250,9 @@ class SessionManager:
                 r"(?:हैलो|हेलो|नमस्ते|नमस्कार|प्रणाम|राम\s*राम|जय\s*श्री\s*राम|सुप्रभात|आदाब)"
             ]
             is_pure_greeting = any(re.search(p, lower_raw) for p in greeting_patterns)
+            symptoms_in_turn = symptom_mapper.scan_symptoms(resolved_text)
 
-            if is_pure_greeting and not session.soap.S.chief_complaint:
+            if is_pure_greeting and not symptoms_in_turn:
                 session.turn_count = max(0, session.turn_count - 1)  # Retain clinical gap-fill turn budget
                 session.state = SessionState.ASKING
                 greet_hi = "नमस्ते! बताइए, आज आपको क्या तकलीफ़ या परेशानी हो रही है? आराम से बोलिए।"

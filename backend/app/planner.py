@@ -73,6 +73,42 @@ SYMPTOM_SPECIFIC_QUESTIONS = {
         "Kamzori kitne din se hai? Kya khana peena theek se ho raha hai?",
         "कमजोरी कितने दिन से है? क्या खाना-पीना ठीक से हो रहा है?"
     ),
+    "hand": (
+        "Haath mein dard kitne samay se hai, aur kya hilane mein dikkat ya soojan hai?",
+        "हाथ में दर्द कितने समय से है, और क्या हिलाने में दिक्कत या सूजन है?"
+    ),
+    "arm": (
+        "Baanh ya haath mein dard kitne samay se hai, aur kya hilane mein dikkat hai?",
+        "बांह या हाथ में दर्द कितने समय से है, और क्या हिलाने में दिक्कत हो रही है?"
+    ),
+    "leg": (
+        "Pair mein dard kitne samay se hai, aur kya chalne mein dikkat ho rahi hai?",
+        "पैर में दर्द कितने समय से है, और क्या चलने में दिक्कत हो रही है?"
+    ),
+    "knee": (
+        "Ghutne mein dard kab se hai, aur kya modne mein takleef hoti hai?",
+        "घुटने में दर्द कब से है, और क्या मोड़ने में तकलीफ होती है?"
+    ),
+    "back": (
+        "Kamar dard kab se ho raha hai? Kya jhukne ya chalne par dard badhta hai?",
+        "कमर दर्द कब से हो रहा है? क्या झुकने या चलने पर दर्द बढ़ जाता है?"
+    ),
+    "joint": (
+        "Jodon mein dard kitne din se hai? Kya subah akad ya soojan rehti hai?",
+        "जोड़ों में दर्द कितने दिन से है? क्या सुबह अकड़न या सूजन रहती है?"
+    ),
+    "body": (
+        "Badan dard kitne din se hai? Kya kamzori ya bukhar bhi lag raha hai?",
+        "बदन दर्द कितने दिन से है? क्या कमजोरी या बुखार भी लग रहा है?"
+    ),
+    "throat": (
+        "Gale mein dard ya kharash kitne din se hai, aur kya nigalne mein dikkat hai?",
+        "गले में दर्द या खराश कितने दिन से है, और क्या निगलने में दिक्कत है?"
+    ),
+    "pain": (
+        "Yeh dard kitne samay se ho raha hai, aur kya halka hai ya tez?",
+        "यह दर्द कितने समय से हो रहा है, और क्या हल्का है या तेज?"
+    ),
 }
 
 

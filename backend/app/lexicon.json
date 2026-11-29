@@ -267,5 +267,215 @@
     "hindi": "दस्त",
     "ambiguous": false,
     "category": "gastro"
+  },
+  "pain in my hands": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pain in hands": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pain in hand": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "hand pain": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "haath mein dard": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "haathon mein dard": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथों में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "haath dard": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "hath mein dard": {
+    "clinical": "Hand Pain / Arthralgia",
+    "hindi": "हाथ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "arm pain": {
+    "clinical": "Arm Pain / Limb Pain",
+    "hindi": "बांह में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pain in arms": {
+    "clinical": "Arm Pain / Limb Pain",
+    "hindi": "बांह में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "chest pain": {
+    "clinical": "Chest Pain",
+    "hindi": "सीने में दर्द",
+    "ambiguous": false,
+    "category": "cardiac"
+  },
+  "pain in my legs": {
+    "clinical": "Leg Pain / Lower Extremity Pain",
+    "hindi": "पैर में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pain in legs": {
+    "clinical": "Leg Pain / Lower Extremity Pain",
+    "hindi": "पैर में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "leg pain": {
+    "clinical": "Leg Pain / Lower Extremity Pain",
+    "hindi": "पैर में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pair mein dard": {
+    "clinical": "Leg Pain / Lower Extremity Pain",
+    "hindi": "पैर में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "pair dard": {
+    "clinical": "Leg Pain / Lower Extremity Pain",
+    "hindi": "पैर दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "knee pain": {
+    "clinical": "Knee Pain / Arthralgia",
+    "hindi": "घुटने में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "ghutne mein dard": {
+    "clinical": "Knee Pain / Arthralgia",
+    "hindi": "घुटने में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "ghutna dard": {
+    "clinical": "Knee Pain / Arthralgia",
+    "hindi": "घुटने में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "back pain": {
+    "clinical": "Back Pain / Lumbago",
+    "hindi": "कमर दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "kamar dard": {
+    "clinical": "Back Pain / Lumbago",
+    "hindi": "कमर दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "kamar mein dard": {
+    "clinical": "Back Pain / Lumbago",
+    "hindi": "कमर में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "peeth mein dard": {
+    "clinical": "Back Pain / Dorsalgia",
+    "hindi": "पीठ में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "joint pain": {
+    "clinical": "Joint Pain / Arthralgia",
+    "hindi": "जोड़ों में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "jodon mein dard": {
+    "clinical": "Joint Pain / Arthralgia",
+    "hindi": "जोड़ों में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "jod dard": {
+    "clinical": "Joint Pain / Arthralgia",
+    "hindi": "जोड़ों में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "shoulder pain": {
+    "clinical": "Shoulder Pain",
+    "hindi": "कंधे में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "kandhe mein dard": {
+    "clinical": "Shoulder Pain",
+    "hindi": "कंधे में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "neck pain": {
+    "clinical": "Neck Pain / Cervicalgia",
+    "hindi": "गर्दन में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "gardan mein dard": {
+    "clinical": "Neck Pain / Cervicalgia",
+    "hindi": "गर्दन में दर्द",
+    "ambiguous": false,
+    "category": "musculoskeletal"
+  },
+  "sore throat": {
+    "clinical": "Sore Throat / Pharyngitis",
+    "hindi": "गले में खराश",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "throat pain": {
+    "clinical": "Sore Throat / Pharyngitis",
+    "hindi": "गले में दर्द",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "gale mein dard": {
+    "clinical": "Sore Throat / Pharyngitis",
+    "hindi": "गले में दर्द",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "gale mein kharash": {
+    "clinical": "Sore Throat / Pharyngitis",
+    "hindi": "गले में खराश",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "badan dard": {
+    "clinical": "Generalized Body Ache / Myalgia",
+    "hindi": "बदन दर्द",
+    "ambiguous": false,
+    "category": "constitutional"
   }
 }

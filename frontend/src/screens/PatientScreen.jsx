@@ -28,11 +28,14 @@ import { speechService } from '../utils/speech.js';
 import { generateReadBackSummary } from '../utils/summary.js';
 
 export const PATIENT_SYMPTOMS = [
+  { id: 'haath_dard', hi: 'हाथ में दर्द', en: 'Hand Pain', clinical: 'Hand Pain / Arthralgia', icon: Activity },
   { id: 'bukhar', hi: 'बुखार', en: 'Bukhar', clinical: 'Fever', icon: Thermometer },
   { id: 'sar_dard', hi: 'सर दर्द', en: 'Sar Dard', clinical: 'Headache', icon: Brain },
   { id: 'khaansi', hi: 'खांसी', en: 'Khaansi', clinical: 'Cough', icon: Wind },
   { id: 'chakkar', hi: 'चक्कर', en: 'Chakkar', clinical: 'Dizziness', icon: RotateCcw },
   { id: 'pet_dard', hi: 'पेट दर्द', en: 'Pet Dard', clinical: 'Abdominal Pain', icon: Activity },
+  { id: 'kamar_dard', hi: 'कमर दर्द', en: 'Back Pain', clinical: 'Back Pain', icon: Activity },
+  { id: 'pair_dard', hi: 'पैर दर्द', en: 'Leg Pain', clinical: 'Leg Pain', icon: Activity },
   { id: 'ulti', hi: 'उल्टी', en: 'Ulti', clinical: 'Vomiting', icon: Droplets },
   { id: 'kamzori', hi: 'कमजोरी', en: 'Kamzori', clinical: 'Weakness', icon: BatteryLow },
   { id: 'saans', hi: 'सांस में दिक्कत', en: 'Saans Dikkat', clinical: 'Dyspnea', icon: HeartPulse }

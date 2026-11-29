@@ -4,7 +4,7 @@ Unit tests for In-Memory Session Manager and State Machine.
 
 import asyncio
 from app.session import session_manager
-from app.models import SessionState, UrgencyLevel
+from app.models import SessionState, UrgencyLevel, ClinicalTerm
 
 
 def test_session_lifecycle():
@@ -89,6 +89,35 @@ def test_greeting_does_not_ask_duration_or_fever():
         turn2 = await session_manager.process_utterance(sess_id, "सर दर्द है")
         assert turn2["soap"]["S"]["chief_complaint"] is not None
         assert "Headache" in turn2["soap"]["S"]["chief_complaint"]["clinical"]
+
+        await session_manager.purge_session(sess_id)
+
+    asyncio.run(run())
+
+
+def test_hand_pain_replaces_old_fever():
+    """Verifies that saying 'i have pain in my hands' maps to Hand Pain and never reports Fever."""
+    async def run():
+        sess_id = "test-session-hand-pain"
+        await session_manager.create_session(sess_id, patient_name="Amit")
+
+        # Pre-seed session with stale Fever to test that newly spoken symptom overrides it
+        session = await session_manager.get_session(sess_id)
+        session.soap.S.chief_complaint = ClinicalTerm(clinical="Fever", hinglish="bukhar", original="bukhar")
+
+        # Turn 1: Patient says "hello"
+        turn1 = await session_manager.process_utterance(sess_id, "hello")
+        assert "takleef" in turn1.get("assistant_text", "").lower() or "तकलीफ़" in turn1["assistant_hindi"]
+
+        # Turn 2: Patient says "i have pain in my hands"
+        turn2 = await session_manager.process_utterance(sess_id, "i have pain in my hands")
+        assert turn2["soap"]["S"]["chief_complaint"] is not None
+        assert "Hand Pain" in turn2["soap"]["S"]["chief_complaint"]["clinical"]
+        # Must NOT reply with Fever!
+        assert "fever" not in turn2.get("assistant_text", "").lower()
+        assert "बुखार" not in turn2["assistant_hindi"]
+        # Must ask appropriate follow-up for hand pain
+        assert "हाथ" in turn2["assistant_hindi"]
 
         await session_manager.purge_session(sess_id)
 
