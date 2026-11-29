@@ -1,0 +1,131 @@
+{
+  "bukhar": {
+    "clinical": "Fever",
+    "hindi": "बुखार",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "tez bukhar": {
+    "clinical": "High-Grade Pyrexia",
+    "hindi": "तेज बुखार",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "sar dard": {
+    "clinical": "Headache",
+    "hindi": "सर दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "khaansi": {
+    "clinical": "Cough",
+    "hindi": "खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "khansi": {
+    "clinical": "Cough",
+    "hindi": "खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "sookhi khaansi": {
+    "clinical": "Dry Cough",
+    "hindi": "सूखी खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "sookhi khansi": {
+    "clinical": "Dry Cough",
+    "hindi": "सूखी खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "balgam wali khaansi": {
+    "clinical": "Productive Cough",
+    "hindi": "बलगम वाली खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "balgam wali khansi": {
+    "clinical": "Productive Cough",
+    "hindi": "बलगम वाली खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "seene mein dard": {
+    "clinical": "Chest Pain",
+    "hindi": "सीने में दर्द",
+    "ambiguous": false,
+    "category": "cardiac"
+  },
+  "chhati mein dard": {
+    "clinical": "Chest Pain",
+    "hindi": "छाती में दर्द",
+    "ambiguous": false,
+    "category": "cardiac"
+  },
+  "chakkar": {
+    "clinical": "Dizziness",
+    "hindi": "चक्कर",
+    "ambiguous": true,
+    "clarification_question": "Chakkar aisa lagta hai ki kamra ghoom raha hai, ya behosh hone jaisa?",
+    "category": "neuro"
+  },
+  "chakkar aana": {
+    "clinical": "Dizziness / Presyncope",
+    "hindi": "चक्कर आना",
+    "ambiguous": true,
+    "clarification_question": "Chakkar aisa lagta hai ki kamra ghoom raha hai, ya behosh hone jaisa?",
+    "category": "neuro"
+  },
+  "ghabrahat": {
+    "clinical": "Palpitations / Anxiety",
+    "hindi": "घबराहट",
+    "ambiguous": true,
+    "clarification_question": "Ghabrahat mein dil ki dhadkan tez lagti hai ya bechaini ho rahi hai?",
+    "category": "cardiac_anxiety"
+  },
+  "pet dard": {
+    "clinical": "Abdominal Pain",
+    "hindi": "पेट दर्द",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "ulti": {
+    "clinical": "Vomiting",
+    "hindi": "उल्टी",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "kamzori": {
+    "clinical": "Generalized Weakness / Fatigue",
+    "hindi": "कमजोरी",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "thakan": {
+    "clinical": "Fatigue",
+    "hindi": "थकान",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "saans phoolna": {
+    "clinical": "Dyspnea / Exertional Breathlessness",
+    "hindi": "सांस फूलना",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "pet mein jalan": {
+    "clinical": "Pyrosis / Dyspepsia",
+    "hindi": "पेट में जलन",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "dast": {
+    "clinical": "Diarrhea",
+    "hindi": "दस्त",
+    "ambiguous": false,
+    "category": "gastro"
+  }
+}

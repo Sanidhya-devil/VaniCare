@@ -1,0 +1,1139 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaniCare OPD — Voice-First Clinical Intake &amp; Triage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0369A1',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E0F2FE',
+        'on-primary-container': '#003351',
+        'secondary': '#005C55',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D9E5E2',
+        'on-secondary-container': '#003733',
+        'patient-bubble': '#F0F9FF',
+        'on-patient-bubble': '#0F172A',
+        'listening-emerald': '#059669',
+        'listening-sky': '#0EA5E9',
+        'processing-amber': '#D97706',
+        'routine': '#15803D',
+        'on-routine': '#FFFFFF',
+        'routine-container': '#DCFCE7',
+        'on-routine-container': '#14532D',
+        'urgent': '#B45309',
+        'on-urgent': '#FFFFFF',
+        'urgent-container': '#FEF3C7',
+        'on-urgent-container': '#78350F',
+        'emergency': '#B91C1C',
+        'on-emergency': '#FFFFFF',
+        'emergency-container': '#FEE2E2',
+        'on-emergency-container': '#7F1D1D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#F8FAFC',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F1F5F9',
+        'surface-container': '#E2E8F0',
+        'surface-container-high': '#CBD5E1',
+        'on-surface': '#0F172A',
+        'on-surface-variant': '#475569',
+        'outline': '#64748B',
+        'outline-variant': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Public Sans"', 'sans-serif'],
+        'devanagari': ['"Noto Sans Devanagari"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'devanagari-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '500' }],
+        'devanagari-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'mic-pulse': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'mic-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mic-pulse': 'cubic-bezier(0.4, 0, 0.2, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;family=Public+Sans:wght@400;500;600&amp;family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @keyframes micPulseListening {
+      0% { transform: scale(1); opacity: 0.55; }
+      70% { transform: scale(1.42); opacity: 0; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+    @keyframes micPulseProcessing {
+      0%, 100% { transform: scale(1); opacity: 0.45; }
+      50% { transform: scale(1.22); opacity: 0.15; }
+    }
+    .animate-mic-listening {
+      animation: micPulseListening 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    .animate-mic-processing {
+      animation: micPulseProcessing 1100ms ease-in-out infinite;
+    }
+    @keyframes bubbleEnter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-bubble {
+      animation: bubbleEnter 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div id="root" class="min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen"></div>
+
+  <script>
+    (function () {
+      const { useState, useEffect, useRef } = React;
+      const e = React.createElement;
+
+      const SCENARIOS = {
+        routine: {
+          id: 'routine',
+          label: 'Routine Fever',
+          patientTag: 'OPD #104 · Ramesh Kumar, 34M',
+          urgency: 'Routine',
+          status: 'READY FOR DOCTOR',
+          rationale: 'Uncomplicated acute febrile illness (3 days) without red-flag respiratory or hemodynamic signs.',
+          readBackText: 'Maine ye samjha: 3 din se bukhar, halka sar dard aur thakan hai. Sahi hai?',
+          messages: [
+            {
+              id: 'm1',
+              sender: 'ai',
+              hi: 'नमस्ते! मैं वाणीकेयर हूँ। बताइए, आपको आज क्या तकलीफ़ है?',
+              hinglish: 'Namaste! Main VaniCare hoon. Batayein, aapko aaj kya takleef hai?'
+            },
+            {
+              id: 'm2',
+              sender: 'patient',
+              hi: 'दो दिन से बुखार आ रहा है, थोड़ा सर दर्द भी है।',
+              hinglish: 'Do din se bukhar aa raha hai, thoda sar dard bhi hai.'
+            },
+            {
+              id: 'm3',
+              sender: 'ai',
+              hi: 'ठीक है। क्या बुखार परसों से है या तीन दिन हो गए हैं? कोई दवा ली है?',
+              hinglish: 'Theek hai. Kya bukhar parson se hai ya 3 din ho gaye hain? Koi dawa li hai?'
+            },
+            {
+              id: 'm4',
+              sender: 'patient',
+              hi: 'हाँ, असल में तीन दिन से है। कल रात Paracetamol 500mg खाई थी, कोई एलर्जी नहीं है।',
+              hinglish: 'Haan, asal mein 3 din se hai. Kal raat Paracetamol 500mg khayi thi, koi allergy nahi hai.'
+            }
+          ],
+          soap: {
+            subjective: {
+              chiefComplaint: { term: 'Fever', original: 'bukhar (बुखार)' },
+              duration: {
+                value: '3 days',
+                original: '3 din se (तीन दिन से)',
+                auditTag: 'Corrected: 2 -> 3 days'
+              },
+              severity: { term: 'Moderate', original: 'thoda tez (moderate)' },
+              associatedSymptoms: [
+                { term: 'Headache', original: 'sar dard (सर दर्द)' },
+                { term: 'Fatigue', original: 'thakan / kamzori' }
+              ],
+              medications: { term: 'Paracetamol 500mg (1 dose last night)', original: 'kal raat Paracetamol khayi' },
+              allergies: { term: 'No known drug allergies', original: 'koi allergy nahi hai' }
+            },
+            objective: {
+              vitals: [
+                'Temp: 101.2°F (patient-reported)',
+                'Pulse: Not measured at intake',
+                'SpO2: Not measured at intake'
+              ],
+              disclaimer: 'No clinical exam performed'
+            },
+            assessment: {
+              triageLevel: 'Routine OPD Queue',
+              redFlags: 'None reported (no breathlessness, altered sensorium, or persistent vomiting).'
+            },
+            plan: 'Pending doctor evaluation'
+          },
+          auditFeed: [
+            { id: 'a1', time: '09:14 AM', field: 'Duration', change: '2 -> 3 days', reason: 'Patient clarified onset during read-back' },
+            { id: 'a2', time: '09:15 AM', field: 'Medications', change: 'None -> Paracetamol 500mg', reason: 'Captured self-medication history' }
+          ]
+        },
+
+        urgent: {
+          id: 'urgent',
+          label: 'Urgent Elderly',
+          patientTag: 'OPD #109 · Shanti Devi, 68F',
+          urgency: 'Urgent',
+          status: 'READY FOR DOCTOR',
+          rationale: 'Elderly patient (68y) with persistent cough, dizziness on standing, and reduced oral intake.',
+          readBackText: 'Maine ye samjha: 5 din se sookhi khaansi, chalne par chakkar aur kamzori hai. Sahi hai?',
+          messages: [
+            {
+              id: 'm1',
+              sender: 'ai',
+              hi: 'नमस्ते माताजी! आपको क्या परेशानी हो रही है?',
+              hinglish: 'Namaste Mataji! Aapko kya pareshani ho rahi hai?'
+            },
+            {
+              id: 'm2',
+              sender: 'patient',
+              hi: 'पाँच दिन से सूखी खाँसी है और उठने पर बहुत चक्कर आते हैं।',
+              hinglish: 'Paanch din se sookhi khaansi hai aur uthne par bahut chakkar aate hain.'
+            },
+            {
+              id: 'm3',
+              sender: 'ai',
+              hi: 'क्या आपको बीपी या शुगर की दवा चल रही है? साँस फूलती है क्या?',
+              hinglish: 'Kya aapko BP ya sugar ki dawa chal rahi hai? Saans phoolti hai kya?'
+            },
+            {
+              id: 'm4',
+              sender: 'patient',
+              hi: 'बीपी की गोली सुबह ली थी। हल्की साँस फूलती है, कमज़ोरी बहुत है।',
+              hinglish: 'BP ki goli subah li thi. Halki saans phoolti hai, kamzori bahut hai.'
+            }
+          ],
+          soap: {
+            subjective: {
+              chiefComplaint: { term: 'Dry Cough & Dizziness', original: 'sookhi khaansi aur chakkar' },
+              duration: {
+                value: '5 days',
+                original: 'paanch din se (पाँच दिन से)',
+                auditTag: 'Corrected: 3 -> 5 days'
+              },
+              severity: { term: 'Moderate-Severe', original: 'bahut chakkar / kamzori' },
+              associatedSymptoms: [
+                { term: 'Exertional Dyspnea (mild)', original: 'halki saans phoolti hai' },
+                { term: 'Generalized Weakness', original: 'kamzori bahut hai' }
+              ],
+              medications: { term: 'Antihypertensive (morning dose)', original: 'BP ki goli subah li' },
+              allergies: { term: 'Sulfa drugs (patient-reported)', original: 'sulfa se daane hote hain' }
+            },
+            objective: {
+              vitals: [
+                'Temp: Afebrile (patient-reported)',
+                'Postural symptoms: Positive on standing',
+                'BP / SpO2: Priority nurse check needed'
+              ],
+              disclaimer: 'No clinical exam performed'
+            },
+            assessment: {
+              triageLevel: 'Urgent Priority (Senior Citizen)',
+              redFlags: 'Orthostatic dizziness in 68F on antihypertensives + mild dyspnea; needs prompt vitals & fall precaution.'
+            },
+            plan: 'Pending doctor evaluation'
+          },
+          auditFeed: [
+            { id: 'a1', time: '09:22 AM', field: 'Duration', change: '3 -> 5 days', reason: 'Updated cough onset after family confirmation' },
+            { id: 'a2', time: '09:23 AM', field: 'Allergies', change: 'Unknown -> Sulfa drugs', reason: 'Added prior rash history' }
+          ]
+        },
+
+        emergency: {
+          id: 'emergency',
+          label: 'Emergency Cardiac',
+          patientTag: 'OPD #112 · Arvind Mehta, 56M',
+          urgency: 'Emergency',
+          status: 'EMERGENCY',
+          rationale: 'Acute central chest tightness radiating to left arm with diaphoresis and dyspnea — immediate triage escalation.',
+          readBackText: 'Maine ye samjha: Seene mein tez jakdan, baayein haath mein dard aur saans lene mein dikkat hai. Sahi hai?',
+          messages: [
+            {
+              id: 'm1',
+              sender: 'ai',
+              hi: 'नमस्ते! बताइए क्या तकलीफ़ है? आराम से बोलिए।',
+              hinglish: 'Namaste! Batayein kya takleef hai? Aaram se boliye.'
+            },
+            {
+              id: 'm2',
+              sender: 'patient',
+              hi: 'आधे घंटे से सीने में बहुत जकड़न है, पसीना आ रहा है और साँस नहीं आ रही।',
+              hinglish: 'Aadhe ghante se seene mein bahut jakdan hai, paseena aa raha hai aur saans nahi aa rahi.'
+            },
+            {
+              id: 'm3',
+              sender: 'ai',
+              hi: 'क्या दर्द बाएँ हाथ या जबड़े की तरफ जा रहा है? मैं अभी डॉक्टर को अलर्ट कर रही हूँ।',
+              hinglish: 'Kya dard baayein haath ya jabde ki taraf ja raha hai? Main abhi doctor ko alert kar rahi hoon.'
+            },
+            {
+              id: 'm4',
+              sender: 'patient',
+              hi: 'हाँ, बाएँ कंधे और हाथ में जा रहा है, बहुत घबराहट हो रही है।',
+              hinglish: 'Haan, baayein kandhe aur haath mein ja raha hai, bahut ghabrahat ho rahi hai.'
+            }
+          ],
+          soap: {
+            subjective: {
+              chiefComplaint: { term: 'Acute Chest Tightness', original: 'seene mein jakdan (सीने में जकड़न)' },
+              duration: {
+                value: '35 minutes (acute onset)',
+                original: 'aadhe ghante se (आधे घंटे से)',
+                auditTag: 'Corrected: 15m -> 35m'
+              },
+              severity: { term: 'Severe (9/10)', original: 'bahut jakdan / ghabrahat' },
+              associatedSymptoms: [
+                { term: 'Left Arm Radiation', original: 'baayein haath mein dard' },
+                { term: 'Diaphoresis', original: 'paseena aa raha hai' },
+                { term: 'Dyspnea', original: 'saans nahi aa rahi' }
+              ],
+              medications: { term: 'Metformin 500mg (daily)', original: 'sugar ki goli roz' },
+              allergies: { term: 'None reported', original: 'koi allergy nahi' }
+            },
+            objective: {
+              vitals: [
+                'Distress: Visible diaphoresis & dyspnea (reported)',
+                '12-Lead ECG / SpO2 / BP: STAT required'
+              ],
+              disclaimer: 'No clinical exam performed'
+            },
+            assessment: {
+              triageLevel: 'RED — Immediate Emergency Escalation',
+              redFlags: 'Chest tightness + left arm radiation + diaphoresis + dyspnea (< 1 hr onset). Immediate physician & ECG bay.'
+            },
+            plan: 'Pending doctor evaluation'
+          },
+          auditFeed: [
+            { id: 'a1', time: '09:31 AM', field: 'Duration', change: '15m -> 35m', reason: 'Refined symptom onset time' },
+            { id: 'a2', time: '09:31 AM', field: 'Triage', change: 'Urgent -> Emergency', reason: 'Left arm radiation + diaphoresis detected' }
+          ]
+        }
+      };
+
+      const SYMPTOM_TILES = [
+        { id: 'bukhar', hinglish: 'Bukhar', hindi: 'बुखार', clinical: 'Fever', icon: 'thermometer' },
+        { id: 'sar_dard', hinglish: 'Sar Dard', hindi: 'सर दर्द', clinical: 'Headache', icon: 'brain' },
+        { id: 'khaansi', hinglish: 'Khaansi', hindi: 'खांसी', clinical: 'Cough', icon: 'wind' },
+        { id: 'chakkar', hinglish: 'Chakkar', hindi: 'चक्कर', clinical: 'Dizziness', icon: 'rotate-ccw' },
+        { id: 'pet_dard', hinglish: 'Pet Dard', hindi: 'पेट दर्द', clinical: 'Abdominal Pain', icon: 'activity' },
+        { id: 'ulti', hinglish: 'Ulti', hindi: 'उल्टी', clinical: 'Vomiting', icon: 'droplets' },
+        { id: 'kamzori', hinglish: 'Kamzori', hindi: 'कमजोरी', clinical: 'Weakness', icon: 'battery-low' },
+        { id: 'saans_dikkat', hinglish: 'Saans Dikkat', hindi: 'सांस दिक्कत', clinical: 'Dyspnea', icon: 'heart-pulse' }
+      ];
+
+      function Icon({ name, className }) {
+        return e('i', { 'data-lucide': name, className: className || 'w-4 h-4', 'aria-hidden': 'true' });
+      }
+
+      function WaveformCanvas({ voiceState }) {
+        const canvasRef = useRef(null);
+
+        useEffect(() => {
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          let animId;
+          let phase = 0;
+
+          const draw = () => {
+            const width = canvas.width;
+            const height = canvas.height;
+            ctx.clearRect(0, 0, width, height);
+
+            const bars = 32;
+            const barWidth = 4;
+            const gap = (width - bars * barWidth) / (bars - 1);
+
+            for (let i = 0; i < bars; i++) {
+              let amp = 4;
+              if (voiceState === 'listening') {
+                amp = 8 + Math.abs(Math.sin(phase * 1.4 + i * 0.45)) * 22;
+              } else if (voiceState === 'processing') {
+                amp = 6 + Math.abs(Math.cos(phase * 2.2 + i * 0.6)) * 12;
+              } else {
+                amp = 4 + Math.abs(Math.sin(phase * 0.4 + i * 0.3)) * 4;
+              }
+
+              const x = i * (barWidth + gap);
+              const y = (height - amp) / 2;
+
+              if (voiceState === 'listening') {
+                ctx.fillStyle = i % 2 === 0 ? '#059669' : '#0EA5E9';
+              } else if (voiceState === 'processing') {
+                ctx.fillStyle = '#D97706';
+              } else {
+                ctx.fillStyle = '#CBD5E1';
+              }
+
+              ctx.beginPath();
+              ctx.roundRect(x, y, barWidth, amp, 2);
+              ctx.fill();
+            }
+
+            phase += 0.08;
+            animId = requestAnimationFrame(draw);
+          };
+
+          draw();
+          return () => cancelAnimationFrame(animId);
+        }, [voiceState]);
+
+        return e('canvas', {
+          ref: canvasRef,
+          width: 260,
+          height: 40,
+          className: 'w-full max-w-xs h-10 mx-auto',
+          'aria-label': 'Real-time voice audio waveform'
+        });
+      }
+
+      function ClinicalTerm({ term, original, id, activePopover, setActivePopover }) {
+        const isOpen = activePopover === id;
+        return e('span', { className: 'relative inline-block' },
+          e('button', {
+            type: 'button',
+            onClick: () => setActivePopover(isOpen ? null : id),
+            className: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-sm bg-primary-container/60 text-on-primary-container border border-primary/20 hover:border-primary font-label text-label-md transition-colors duration-state-change cursor-pointer',
+            'aria-expanded': isOpen
+          },
+            e('span', { 'data-design-text-token': 'label-md' }, term),
+            e(Icon, { name: 'info', className: 'w-3 h-3 text-primary' })
+          ),
+          isOpen && e('span', {
+            role: 'dialog',
+            className: 'absolute left-0 top-full mt-1 z-30 w-60 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-lg text-left'
+          },
+            e('span', { className: 'block font-label text-label-sm text-outline uppercase tracking-wide mb-0.5' }, 'Original Patient Phrase'),
+            e('span', { className: 'block font-devanagari text-devanagari-md text-on-surface font-medium' }, term + ' [' + original + ']'),
+            e('button', {
+              type: 'button',
+              onClick: () => setActivePopover(null),
+              className: 'mt-gutter-xs font-label text-label-sm text-primary hover:underline'
+            }, 'Dismiss')
+          )
+        );
+      }
+
+      function VaniCareApp() {
+        const [scenarioKey, setScenarioKey] = useState('routine');
+        const [mobileTab, setMobileTab] = useState('intake');
+        const [voiceState, setVoiceState] = useState('listening'); // 'idle' | 'listening' | 'processing'
+        const [messages, setMessages] = useState(SCENARIOS.routine.messages);
+        const [soap, setSoap] = useState(SCENARIOS.routine.soap);
+        const [auditFeed, setAuditFeed] = useState(SCENARIOS.routine.auditFeed);
+        const [readBackStatus, setReadBackStatus] = useState('pending'); // 'pending' | 'confirmed' | 'rejected'
+        const [activePopover, setActivePopover] = useState(null);
+        const [selectedTiles, setSelectedTiles] = useState(['bukhar', 'sar_dard']);
+        const [modalMode, setModalMode] = useState(null); // null | 'json' | 'print'
+        const [toastMsg, setToastMsg] = useState('');
+
+        const scenario = SCENARIOS[scenarioKey];
+
+        useEffect(() => {
+          if (window.lucide) {
+            window.lucide.createIcons();
+          }
+        });
+
+        const showToast = (msg) => {
+          setToastMsg(msg);
+          setTimeout(() => setToastMsg(''), 2800);
+        };
+
+        const handleScenarioChange = (key) => {
+          const next = SCENARIOS[key];
+          setScenarioKey(key);
+          setMessages(next.messages);
+          setSoap(next.soap);
+          setAuditFeed(next.auditFeed);
+          setReadBackStatus('pending');
+          setActivePopover(null);
+          setVoiceState(key === 'emergency' ? 'listening' : 'listening');
+          if (key === 'routine') setSelectedTiles(['bukhar', 'sar_dard']);
+          if (key === 'urgent') setSelectedTiles(['khaansi', 'chakkar', 'kamzori']);
+          if (key === 'emergency') setSelectedTiles(['saans_dikkat']);
+        };
+
+        const handleMicToggle = () => {
+          if (voiceState === 'idle') {
+            setVoiceState('listening');
+          } else if (voiceState === 'listening') {
+            setVoiceState('processing');
+            setTimeout(() => {
+              setVoiceState('idle');
+            }, 1400);
+          } else {
+            setVoiceState('idle');
+          }
+        };
+
+        const handleReadBackConfirm = (confirmed) => {
+          if (confirmed) {
+            setReadBackStatus('confirmed');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: 'conf-' + Date.now(),
+                sender: 'patient',
+                hi: 'हाँ, बिल्कुल सही है।',
+                hinglish: 'Haan, bilkul sahi hai.'
+              }
+            ]);
+            showToast('Intake confirmed and synced to Doctor SOAP');
+          } else {
+            setReadBackStatus('rejected');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: 'rej-' + Date.now(),
+                sender: 'patient',
+                hi: 'नहीं, इसमें थोड़ा बदलाव करना है।',
+                hinglish: 'Nahi, ismein thoda badlaav karna hai.'
+              },
+              {
+                id: 'ai-ask-' + Date.now(),
+                sender: 'ai',
+                hi: 'जी, कृपया फिर से बोलिए या नीचे लक्षण चुनिए।',
+                hinglish: 'Ji, kripya phir se boliye ya neeche symptom chuniye.'
+              }
+            ]);
+            setVoiceState('listening');
+          }
+        };
+
+        const handleTileTap = (tile) => {
+          const already = selectedTiles.includes(tile.id);
+          if (already) return;
+          setSelectedTiles((prev) => [...prev, tile.id]);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: 'tile-' + Date.now(),
+              sender: 'patient',
+              hi: 'मुझे ' + tile.hindi + ' भी है।',
+              hinglish: 'Mujhe ' + tile.hinglish + ' bhi hai.'
+            }
+          ]);
+          setSoap((prev) => ({
+            ...prev,
+            subjective: {
+              ...prev.subjective,
+              associatedSymptoms: [
+                ...prev.subjective.associatedSymptoms,
+                { term: tile.clinical, original: tile.hinglish + ' (' + tile.hindi + ')' }
+              ]
+            }
+          }));
+          setAuditFeed((prev) => [
+            ...prev,
+            {
+              id: 'aud-' + Date.now(),
+              time: 'Just now',
+              field: 'Symptom Added',
+              change: '+ ' + tile.clinical,
+              reason: 'Selected via Touch Fallback Grid'
+            }
+          ]);
+          showToast('Added ' + tile.clinical + ' [' + tile.hinglish + ']');
+        };
+
+        const handleClearSession = () => {
+          setMessages([
+            {
+              id: 'fresh-1',
+              sender: 'ai',
+              hi: 'नमस्ते! नया सेशन शुरू हुआ है। बताइए क्या तकलीफ़ है?',
+              hinglish: 'Namaste! Naya session shuru hua hai. Batayein kya takleef hai?'
+            }
+          ]);
+          setSoap({
+            subjective: {
+              chiefComplaint: { term: 'Awaiting voice input', original: 'listening...' },
+              duration: { value: 'Pending', original: '—', auditTag: null },
+              severity: { term: 'Pending', original: '—' },
+              associatedSymptoms: [],
+              medications: { term: 'None captured yet', original: '—' },
+              allergies: { term: 'Not yet asked', original: '—' }
+            },
+            objective: {
+              vitals: ['Awaiting patient-reported vitals'],
+              disclaimer: 'No clinical exam performed'
+            },
+            assessment: {
+              triageLevel: 'Pending Intake',
+              redFlags: 'Screening in progress.'
+            },
+            plan: 'Pending doctor evaluation'
+          });
+          setAuditFeed([]);
+          setSelectedTiles([]);
+          setReadBackStatus('pending');
+          setVoiceState('listening');
+          showToast('Session cleared for next OPD patient');
+        };
+
+        const sessionStatusLabel =
+          scenario.urgency === 'Emergency'
+            ? 'EMERGENCY'
+            : voiceState === 'listening'
+            ? 'LISTENING'
+            : readBackStatus === 'confirmed'
+            ? 'READY FOR DOCTOR'
+            : scenario.status;
+
+        const urgencyStyles =
+          scenario.urgency === 'Emergency'
+            ? {
+                banner: 'bg-emergency-container border-emergency/30 text-on-emergency-container',
+                badge: 'bg-emergency text-on-emergency',
+                icon: 'siren'
+              }
+            : scenario.urgency === 'Urgent'
+            ? {
+                banner: 'bg-urgent-container border-urgent/30 text-on-urgent-container',
+                badge: 'bg-urgent text-on-urgent',
+                icon: 'alert-triangle'
+              }
+            : {
+                banner: 'bg-routine-container border-routine/30 text-on-routine-container',
+                badge: 'bg-routine text-on-routine',
+                icon: 'check-circle-2'
+              };
+
+        return e('div', { className: 'min-h-screen flex flex-col bg-surface text-on-surface' },
+
+          // Toast feedback
+          toastMsg && e('div', {
+            role: 'status',
+            className: 'fixed top-4 right-4 z-50 bg-on-surface text-surface px-gutter-lg py-gutter-sm rounded-full shadow-lg font-label text-label-md flex items-center gap-gutter-sm'
+          },
+            e(Icon, { name: 'check', className: 'w-4 h-4 text-listening-emerald' }),
+            e('span', null, toastMsg)
+          ),
+
+          // Main Split-Screen Workspace (40% Left / 60% Right on >= 768px)
+          e('main', { className: 'flex-1 flex flex-col md:flex-row pb-16 md:pb-0' },
+
+            // LEFT 40%: Patient Voice Panel
+            e('section', {
+              'aria-label': 'Patient Voice Panel',
+              className: (mobileTab === 'intake' ? 'flex' : 'hidden md:flex') +
+                ' w-full md:w-2/5 flex-col bg-surface-container-lowest md:border-r border-outline-variant p-gutter-lg gap-gutter-lg'
+            },
+
+              // Top Brand + Demo Patient Scenario Selector
+              e('header', { className: 'flex flex-col gap-gutter-md' },
+                e('div', { className: 'flex items-center justify-between gap-gutter-sm' },
+                  e('div', { className: 'flex items-center gap-gutter-sm' },
+                    e('div', { className: 'w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center' },
+                      e(Icon, { name: 'audio-lines', className: 'w-5 h-5' })
+                    ),
+                    e('div', null,
+                      e('h1', { className: 'font-headline text-title-lg text-on-surface leading-tight', 'data-design-text-token': 'title-lg' }, 'VaniCare'),
+                      e('p', { className: 'font-body text-body-sm text-on-surface-variant', 'data-design-text-token': 'body-sm' }, 'OPD Voice Intake · Hindi / Hinglish')
+                    )
+                  ),
+                  e('span', { className: 'px-gutter-sm py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant' },
+                    'Zero-Typing Mode'
+                  )
+                ),
+
+                // Demo patient scenario selector
+                e('div', { className: 'bg-surface-container-low p-gutter-xs rounded-md border border-outline-variant grid grid-cols-3 gap-gutter-xs', role: 'group', 'aria-label': 'Demo Patient Scenarios' },
+                  Object.values(SCENARIOS).map((sc) => {
+                    const active = sc.id === scenarioKey;
+                    return e('button', {
+                      key: sc.id,
+                      type: 'button',
+                      onClick: () => handleScenarioChange(sc.id),
+                      className: (active
+                        ? 'bg-surface-container-lowest text-primary shadow-sm border border-outline-variant/60'
+                        : 'text-on-surface-variant hover:text-on-surface') +
+                        ' py-gutter-xs px-gutter-sm rounded-sm font-label text-label-sm text-center transition-colors duration-state-change'
+                    }, sc.label);
+                  })
+                )
+              ),
+
+              // 80px Pulsing Mic + Real-time Waveform Canvas
+              e('div', { className: 'bg-surface rounded-lg border border-outline-variant p-gutter-lg flex flex-col items-center gap-gutter-md' },
+                e('div', { className: 'relative flex items-center justify-center w-24 h-24' },
+                  voiceState === 'listening' && e('span', {
+                    className: 'absolute inset-2 rounded-full bg-listening-sky/40 animate-mic-listening',
+                    'aria-hidden': 'true'
+                  }),
+                  voiceState === 'processing' && e('span', {
+                    className: 'absolute inset-2 rounded-full bg-processing-amber/40 animate-mic-processing',
+                    'aria-hidden': 'true'
+                  }),
+                  e('button', {
+                    type: 'button',
+                    onClick: handleMicToggle,
+                    'aria-label': voiceState === 'listening' ? 'Microphone listening, tap to process' : 'Tap to start listening',
+                    className: 'relative z-10 w-20 h-20 rounded-full flex items-center justify-center text-on-primary shadow-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+                      (voiceState === 'listening'
+                        ? 'bg-listening-emerald hover:bg-secondary'
+                        : voiceState === 'processing'
+                        ? 'bg-processing-amber'
+                        : 'bg-primary hover:bg-on-primary-container')
+                  },
+                    e(Icon, { name: voiceState === 'processing' ? 'loader-2' : 'mic', className: 'w-8 h-8 ' + (voiceState === 'processing' ? 'animate-spin' : '') })
+                  )
+                ),
+
+                e('div', { className: 'text-center' },
+                  e('p', { className: 'font-label text-label-md text-on-surface', 'data-design-text-token': 'label-md' },
+                    voiceState === 'listening' ? 'Sun rahi hoon... (Listening in Hindi/Hinglish)' :
+                    voiceState === 'processing' ? 'Samajh rahi hoon... (Processing speech)' :
+                    'Mic Paused — Tap to speak'
+                  )
+                ),
+
+                e(WaveformCanvas, { voiceState: voiceState })
+              ),
+
+              // Bilingual Chat Bubble Thread (Patient right sky-50, AI left white border)
+              e('div', { className: 'flex flex-col gap-gutter-sm max-h-64 overflow-y-auto pr-gutter-xs', 'aria-label': 'Bilingual Voice Transcript' },
+                messages.map((msg) => {
+                  const isPatient = msg.sender === 'patient';
+                  return e('div', {
+                    key: msg.id,
+                    className: 'animate-bubble flex flex-col ' + (isPatient ? 'items-end' : 'items-start')
+                  },
+                    e('div', {
+                      className: 'max-w-[88%] px-gutter-lg py-gutter-sm rounded-xl ' +
+                        (isPatient
+                          ? 'bg-patient-bubble text-on-patient-bubble border border-primary/20 rounded-br-sm'
+                          : 'bg-surface-container-lowest text-on-surface border border-outline-variant rounded-bl-sm')
+                    },
+                      e('p', { className: 'font-devanagari text-devanagari-md text-on-surface', 'data-design-text-token': 'devanagari-md' }, msg.hi),
+                      e('p', { className: 'font-body text-body-sm text-on-surface-variant mt-0.5 text-pretty', 'data-design-text-token': 'body-sm' }, msg.hinglish)
+                    )
+                  );
+                })
+              ),
+
+              // Verbal Read-Back Confirmation Card
+              e('article', {
+                'data-component-id': 'card-action',
+                'data-component-type': 'card',
+                'data-component-variant': 'action',
+                className: 'bg-surface-container-lowest border border-primary rounded-lg p-gutter-md shadow-sm'
+              },
+                e('div', { className: 'flex items-center justify-between gap-gutter-sm mb-gutter-xs' },
+                  e('span', { className: 'font-label text-label-sm text-primary uppercase tracking-wide', 'data-design-text-token': 'label-sm' }, 'Verbal Read-Back Check'),
+                  readBackStatus === 'confirmed' && e('span', { className: 'font-label text-label-sm text-routine' }, 'Confirmed'),
+                  readBackStatus === 'rejected' && e('span', { className: 'font-label text-label-sm text-urgent' }, 'Needs Correction')
+                ),
+                e('p', { className: 'font-devanagari text-devanagari-lg text-on-surface mb-gutter-md', 'data-design-text-token': 'devanagari-lg' },
+                  '"' + scenario.readBackText + '"'
+                ),
+                e('div', { className: 'grid grid-cols-2 gap-gutter-sm' },
+                  e('button', {
+                    type: 'button',
+                    onClick: () => handleReadBackConfirm(true),
+                    className: 'inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-md rounded bg-routine text-on-routine font-label text-label-md hover:opacity-95 transition-opacity duration-state-change'
+                  },
+                    e(Icon, { name: 'check', className: 'w-4 h-4' }),
+                    e('span', { 'data-design-text-token': 'label-md' }, 'Haan (Sahi hai)')
+                  ),
+                  e('button', {
+                    type: 'button',
+                    onClick: () => handleReadBackConfirm(false),
+                    className: 'inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-md rounded bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change'
+                  },
+                    e(Icon, { name: 'x', className: 'w-4 h-4' }),
+                    e('span', { 'data-design-text-token': 'label-md' }, 'Nahi (Galat hai)')
+                  )
+                )
+              ),
+
+              // Touch Fallback Grid: 8 Symptom Tiles
+              e('div', null,
+                e('div', { className: 'flex items-center justify-between mb-gutter-sm' },
+                  e('h2', { className: 'font-label text-label-md text-on-surface-variant', 'data-design-text-token': 'label-md' }, 'Touch Fallback Grid (Tap symptom)'),
+                  e('span', { className: 'font-body text-body-sm text-outline' }, '8 common OPD symptoms')
+                ),
+                e('div', { className: 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4 gap-gutter-sm' },
+                  SYMPTOM_TILES.map((tile) => {
+                    const active = selectedTiles.includes(tile.id);
+                    return e('button', {
+                      key: tile.id,
+                      type: 'button',
+                      onClick: () => handleTileTap(tile),
+                      className: 'text-left p-gutter-sm rounded-md border transition-colors duration-state-change flex flex-col gap-0.5 ' +
+                        (active
+                          ? 'bg-primary-container border-primary text-on-primary-container'
+                          : 'bg-surface-container-lowest border-outline-variant text-on-surface hover:border-primary/50 hover:bg-surface-container-low')
+                    },
+                      e('div', { className: 'flex items-center justify-between gap-gutter-xs' },
+                        e(Icon, { name: tile.icon, className: 'w-4 h-4 ' + (active ? 'text-primary' : 'text-on-surface-variant') }),
+                        active && e(Icon, { name: 'check-circle-2', className: 'w-3.5 h-3.5 text-primary' })
+                      ),
+                      e('span', { className: 'font-label text-label-md mt-0.5', 'data-design-text-token': 'label-md' }, tile.hinglish),
+                      e('span', { className: 'font-devanagari text-body-sm text-on-surface-variant', 'data-design-text-token': 'body-sm' }, tile.hindi)
+                    );
+                  })
+                )
+              )
+            ),
+
+            // RIGHT 60%: Doctor Clinical Dashboard
+            e('section', {
+              'aria-label': 'Doctor Clinical Dashboard',
+              className: (mobileTab === 'soap' ? 'flex' : 'hidden md:flex') +
+                ' w-full md:w-3/5 flex-col justify-between bg-surface p-gutter-lg md:p-gutter-xl gap-gutter-lg'
+            },
+              e('div', { className: 'flex flex-col gap-gutter-lg' },
+
+                // Top Toolbar + Session Status Chip
+                e('header', { className: 'flex flex-wrap items-center justify-between gap-gutter-md' },
+                  e('div', null,
+                    e('div', { className: 'flex items-center gap-gutter-sm flex-wrap' },
+                      e('h2', { className: 'font-headline text-headline-md text-on-surface', 'data-design-text-token': 'headline-md' }, 'Doctor Clinical Dashboard'),
+                      e('span', {
+                        role: 'status',
+                        className: 'inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-full font-label text-label-sm ' +
+                          (sessionStatusLabel === 'EMERGENCY'
+                            ? 'bg-emergency text-on-emergency'
+                            : sessionStatusLabel === 'LISTENING'
+                            ? 'bg-routine-container text-on-routine-container border border-routine/30'
+                            : 'bg-primary-container text-on-primary-container')
+                      },
+                        e('span', { className: 'w-2 h-2 rounded-full bg-current' }),
+                        e('span', { 'data-design-text-token': 'label-sm' }, sessionStatusLabel)
+                      )
+                    ),
+                    e('p', { className: 'font-body text-body-sm text-on-surface-variant mt-0.5', 'data-design-text-token': 'body-sm' }, scenario.patientTag)
+                  ),
+
+                  // Toolbar: Export JSON, Print/PDF, Clear Session
+                  e('div', { className: 'flex flex-wrap items-center gap-gutter-sm' },
+                    e('button', {
+                      type: 'button',
+                      onClick: () => setModalMode('json'),
+                      className: 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-md transition-colors duration-state-change'
+                    },
+                      e(Icon, { name: 'file-json', className: 'w-4 h-4 text-primary' }),
+                      e('span', { 'data-design-text-token': 'label-md' }, 'Export JSON')
+                    ),
+                    e('button', {
+                      type: 'button',
+                      onClick: () => setModalMode('print'),
+                      className: 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-md transition-colors duration-state-change'
+                    },
+                      e(Icon, { name: 'printer', className: 'w-4 h-4 text-primary' }),
+                      e('span', { 'data-design-text-token': 'label-md' }, 'Print/PDF')
+                    ),
+                    e('button', {
+                      type: 'button',
+                      onClick: handleClearSession,
+                      className: 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-lowest border border-outline-variant text-error hover:bg-error-container/40 font-label text-label-md transition-colors duration-state-change'
+                    },
+                      e(Icon, { name: 'rotate-ccw', className: 'w-4 h-4' }),
+                      e('span', { 'data-design-text-token': 'label-md' }, 'Clear Session')
+                    )
+                  )
+                ),
+
+                // Top Banner: Urgency Badge + Clinical Rationale Line
+                e('div', { className: 'rounded-lg border p-gutter-md flex flex-col sm:flex-row sm:items-center gap-gutter-md ' + urgencyStyles.banner },
+                  e('span', {
+                    className: 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-md self-start shrink-0 ' + urgencyStyles.badge
+                  },
+                    e(Icon, { name: urgencyStyles.icon, className: 'w-4 h-4' }),
+                    e('span', { 'data-design-text-token': 'label-md' }, scenario.urgency)
+                  ),
+                  e('p', { className: 'font-body text-body-md font-medium text-pretty', 'data-design-text-token': 'body-md' }, scenario.rationale)
+                ),
+
+                // Live Structured SOAP Card
+                e('article', {
+                  'data-component-id': 'card-elevated',
+                  'data-component-type': 'card',
+                  'data-component-variant': 'elevated',
+                  className: 'bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-lg'
+                },
+                  e('div', { className: 'flex items-center justify-between border-b border-outline-variant pb-gutter-sm' },
+                    e('div', { className: 'flex items-center gap-gutter-sm' },
+                      e(Icon, { name: 'clipboard-list', className: 'w-5 h-5 text-primary' }),
+                      e('h3', { className: 'font-title text-title-lg text-on-surface', 'data-design-text-token': 'title-lg' }, 'Live Structured SOAP Summary')
+                    ),
+                    e('span', { className: 'font-body text-body-sm text-on-surface-variant' }, 'Click any clinical term to view patient word')
+                  ),
+
+                  // S (Subjective)
+                  e('div', { className: 'flex flex-col gap-gutter-sm' },
+                    e('h4', { className: 'font-label text-label-md text-primary uppercase tracking-wide', 'data-design-text-token': 'label-md' }, 'S — Subjective'),
+                    e('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-gutter-md bg-surface-container-low/60 rounded-md p-gutter-md border border-outline-variant/60' },
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Chief Complaint'),
+                        e(ClinicalTerm, {
+                          id: 'cc',
+                          term: soap.subjective.chiefComplaint.term,
+                          original: soap.subjective.chiefComplaint.original,
+                          activePopover: activePopover,
+                          setActivePopover: setActivePopover
+                        })
+                      ),
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Duration'),
+                        e('div', { className: 'flex flex-wrap items-center gap-gutter-sm' },
+                          e(ClinicalTerm, {
+                            id: 'dur',
+                            term: soap.subjective.duration.value,
+                            original: soap.subjective.duration.original,
+                            activePopover: activePopover,
+                            setActivePopover: setActivePopover
+                          }),
+                          soap.subjective.duration.auditTag && e('span', {
+                            className: 'inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-urgent-container text-on-urgent-container font-label text-label-sm'
+                          }, soap.subjective.duration.auditTag)
+                        )
+                      ),
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Severity'),
+                        e(ClinicalTerm, {
+                          id: 'sev',
+                          term: soap.subjective.severity.term,
+                          original: soap.subjective.severity.original,
+                          activePopover: activePopover,
+                          setActivePopover: setActivePopover
+                        })
+                      ),
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Associated Symptoms'),
+                        e('div', { className: 'flex flex-wrap gap-gutter-xs' },
+                          soap.subjective.associatedSymptoms.length === 0
+                            ? e('span', { className: 'text-body-sm text-outline' }, 'None reported')
+                            : soap.subjective.associatedSymptoms.map((sym, idx) =>
+                                e(ClinicalTerm, {
+                                  key: 'sym-' + idx,
+                                  id: 'sym-' + idx,
+                                  term: sym.term,
+                                  original: sym.original,
+                                  activePopover: activePopover,
+                                  setActivePopover: setActivePopover
+                                })
+                              )
+                        )
+                      ),
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Medications'),
+                        e(ClinicalTerm, {
+                          id: 'meds',
+                          term: soap.subjective.medications.term,
+                          original: soap.subjective.medications.original,
+                          activePopover: activePopover,
+                          setActivePopover: setActivePopover
+                        })
+                      ),
+                      e('div', null,
+                        e('span', { className: 'block font-label text-label-sm text-on-surface-variant mb-1' }, 'Allergies'),
+                        e(ClinicalTerm, {
+                          id: 'allergy',
+                          term: soap.subjective.allergies.term,
+                          original: soap.subjective.allergies.original,
+                          activePopover: activePopover,
+                          setActivePopover: setActivePopover
+                        })
+                      )
+                    )
+                  ),
+
+                  // O (Objective)
+                  e('div', { className: 'flex flex-col gap-gutter-xs' },
+                    e('div', { className: 'flex items-center justify-between gap-gutter-sm flex-wrap' },
+                      e('h4', { className: 'font-label text-label-md text-primary uppercase tracking-wide', 'data-design-text-token': 'label-md' }, 'O — Objective'),
+                      e('span', { className: 'inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm' },
+                        e(Icon, { name: 'shield-alert', className: 'w-3.5 h-3.5' }),
+                        e('span', null, soap.objective.disclaimer)
+                      )
+                    ),
+                    e('ul', { className: 'flex flex-wrap gap-gutter-sm bg-surface-container-low/60 rounded-md p-gutter-md border border-outline-variant/60' },
+                      soap.objective.vitals.map((v, i) =>
+                        e('li', { key: i, className: 'px-gutter-sm py-1 rounded bg-surface-container-lowest border border-outline-variant font-body text-body-sm text-on-surface tabular-nums' }, v)
+                      )
+                    )
+                  ),
+
+                  // A (Assessment) & P (Plan)
+                  e('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-gutter-md' },
+                    e('div', { className: 'bg-surface-container-low/60 rounded-md p-gutter-md border border-outline-variant/60' },
+                      e('div', { className: 'flex items-center justify-between mb-1' },
+                        e('h4', { className: 'font-label text-label-md text-primary uppercase tracking-wide', 'data-design-text-token': 'label-md' }, 'A — Assessment'),
+                        e('span', { className: 'font-label text-label-sm text-outline' }, 'NO DIAGNOSIS')
+                      ),
+                      e('p', { className: 'font-label text-label-md text-on-surface mb-1' }, soap.assessment.triageLevel),
+                      e('p', { className: 'font-body text-body-sm text-on-surface-variant' }, soap.assessment.redFlags)
+                    ),
+                    e('div', { className: 'bg-surface-container-low/60 rounded-md p-gutter-md border border-outline-variant/60 flex flex-col justify-between' },
+                      e('h4', { className: 'font-label text-label-md text-primary uppercase tracking-wide mb-1', 'data-design-text-token': 'label-md' }, 'P — Plan'),
+                      e('p', { className: 'font-title text-title-md text-on-surface' }, soap.plan),
+                      e('p', { className: 'font-body text-body-sm text-on-surface-variant mt-1' }, 'Awaiting physician orders & physical examination.')
+                    )
+                  )
+                ),
+
+                // Self-Correction Audit Feed
+                e('section', { className: 'bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-md' },
+                  e('div', { className: 'flex items-center justify-between mb-gutter-sm' },
+                    e('h3', { className: 'font-label text-label-md text-on-surface flex items-center gap-gutter-xs' },
+                      e(Icon, { name: 'history', className: 'w-4 h-4 text-primary' }),
+                      e('span', null, 'Self-Correction Audit Feed')
+                    ),
+                    e('span', { className: 'font-body text-body-sm text-outline tabular-nums' }, auditFeed.length + ' updates')
+                  ),
+                  auditFeed.length === 0
+                    ? e('p', { className: 'font-body text-body-sm text-outline' }, 'No field corrections recorded yet in this session.')
+                    : e('div', { className: 'flex flex-wrap gap-gutter-sm' },
+                        auditFeed.map((item) =>
+                          e('div', {
+                            key: item.id,
+                            className: 'inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-body-sm'
+                          },
+                            e('span', { className: 'font-label text-label-sm text-on-surface-variant tabular-nums' }, item.time),
+                            e('span', { className: 'font-label text-label-sm text-on-surface' }, item.field + ':'),
+                            e('span', { className: 'font-body text-body-sm text-primary font-medium' }, item.change),
+                            e('span', { className: 'font-body text-body-sm text-on-surface-variant hidden sm:inline' }, '· ' + item.reason)
+                          )
+                        )
+                      )
+                )
+              ),
+
+              // Footer disclaimer
+              e('footer', { className: 'pt-gutter-md border-t border-outline-variant flex items-center justify-between gap-gutter-sm flex-wrap text-on-surface-variant' },
+                e('p', { className: 'font-label text-label-sm flex items-center gap-gutter-xs', 'data-design-text-token': 'label-sm' },
+                  e(Icon, { name: 'stethoscope', className: 'w-4 h-4 text-primary' }),
+                  e('span', null, 'Intake support only. The doctor makes all clinical decisions.')
+                ),
+                e('span', { className: 'font-body text-body-sm text-outline' }, 'VaniCare OPD v1.0')
+              )
+            )
+          ),
+
+          // Mobile Bottom Navigation Bar (< 768px)
+          e('nav', {
+            'aria-label': 'Mobile OPD View Switcher',
+            className: 'md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest border-t border-outline-variant grid grid-cols-2'
+          },
+            e('button', {
+              type: 'button',
+              onClick: () => setMobileTab('intake'),
+              className: 'flex flex-col items-center justify-center py-gutter-sm gap-0.5 font-label text-label-sm ' +
+                (mobileTab === 'intake' ? 'text-primary bg-primary-container/30' : 'text-on-surface-variant')
+            },
+              e(Icon, { name: 'mic', className: 'w-5 h-5' }),
+              e('span', null, 'Patient Intake')
+            ),
+            e('button', {
+              type: 'button',
+              onClick: () => setMobileTab('soap'),
+              className: 'flex flex-col items-center justify-center py-gutter-sm gap-0.5 font-label text-label-sm ' +
+                (mobileTab === 'soap' ? 'text-primary bg-primary-container/30' : 'text-on-surface-variant')
+            },
+              e(Icon, { name: 'stethoscope', className: 'w-5 h-5' }),
+              e('span', null, 'Doctor SOAP')
+            )
+          ),
+
+          // Modal for Export JSON / Print Preview
+          modalMode && e('div', {
+            role: 'dialog',
+            'aria-modal': 'true',
+            className: 'fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg'
+          },
+            e('div', { className: 'bg-surface-container-lowest border border-outline-variant rounded-lg max-w-lg w-full p-gutter-xl shadow-xl flex flex-col gap-gutter-md' },
+              e('div', { className: 'flex items-center justify-between' },
+                e('h3', { className: 'font-headline text-title-lg text-on-surface' },
+                  modalMode === 'json' ? 'Structured Clinical JSON' : 'OPD Print / PDF Summary'
+                ),
+                e('button', {
+                  type: 'button',
+                  onClick: () => setModalMode(null),
+                  'aria-label': 'Close modal',
+                  className: 'w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:text-on-surface'
+                }, e(Icon, { name: 'x', className: 'w-4 h-4' }))
+              ),
+              modalMode === 'json'
+                ? e('pre', { className: 'bg-surface-container-low border border-outline-variant rounded-md p-gutter-md text-body-sm overflow-x-auto max-h-72 text-on-surface' },
+                    JSON.stringify({ patient: scenario.patientTag, urgency: scenario.urgency, soap: soap, auditFeed: auditFeed }, null, 2)
+                  )
+                : e('div', { className: 'bg-surface-container-low border border-outline-variant rounded-md p-gutter-md text-body-md text-on-surface flex flex-col gap-gutter-xs' },
+                    e('p', { className: 'font-label text-label-md' }, scenario.patientTag + ' · ' + scenario.urgency),
+                    e('p', null, 'Chief Complaint: ' + soap.subjective.chiefComplaint.term),
+                    e('p', null, 'Duration: ' + soap.subjective.duration.value),
+                    e('p', null, 'Assessment: ' + soap.assessment.triageLevel),
+                    e('p', { className: 'text-body-sm text-on-surface-variant mt-gutter-xs' }, 'Use the Stitch canvas Export menu (Cmd/Ctrl+Shift+E) or system print dialog for clinic records.')
+                  ),
+              e('div', { className: 'flex justify-end gap-gutter-sm' },
+                e('button', {
+                  type: 'button',
+                  onClick: () => setModalMode(null),
+                  className: 'px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary font-label text-label-md'
+                }, 'Close')
+              )
+            )
+          )
+        );
+      }
+
+      const rootEl = document.getElementById('root');
+      ReactDOM.createRoot(rootEl).render(e(VaniCareApp));
+    })();
+  </script>
+
+
+</body></html>

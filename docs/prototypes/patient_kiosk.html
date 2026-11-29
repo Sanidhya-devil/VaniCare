@@ -1,0 +1,945 @@
+<!DOCTYPE html><html lang="hi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaniCare OPD — Patient Voice Intake Kiosk (/patient)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'routine': '#047857',
+        'on-routine': '#FFFFFF',
+        'routine-container': '#ECFDF5',
+        'on-routine-container': '#065F46',
+        'urgent': '#B45309',
+        'on-urgent': '#FFFFFF',
+        'urgent-container': '#FFFBEB',
+        'on-urgent-container': '#92400E',
+        'emergency': '#B91C1C',
+        'on-emergency': '#FFFFFF',
+        'emergency-container': '#FEF2F2',
+        'on-emergency-container': '#991B1B',
+        'light-primary': '#005C55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F766E',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006399',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0F2FE',
+        'light-on-secondary-container': '#004F7B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF8',
+        'light-on-background': '#181C1C',
+        'light-surface': '#F7FAF8',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4F3',
+        'light-surface-container': '#EBEFED',
+        'light-surface-container-high': '#E5E9E7',
+        'light-on-surface': '#181C1C',
+        'light-on-surface-variant': '#3E4947',
+        'light-outline': '#6E7977',
+        'light-outline-variant': '#BDC9C6',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'hindi': ['"Noto Sans Devanagari"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'hindi-lg': ['22px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'hindi-md': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'hindi-sm': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&amp;family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Public Sans', 'Noto Sans Devanagari', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .font-manrope { font-family: 'Manrope', 'Noto Sans Devanagari', sans-serif; }
+    .font-public { font-family: 'Public Sans', 'Noto Sans Devanagari', sans-serif; }
+    .font-devanagari { font-family: 'Noto Sans Devanagari', 'Public Sans', sans-serif; }
+
+    @keyframes micPulseListening {
+      0% {
+        transform: scale(1);
+        opacity: 0.65;
+      }
+      70% {
+        transform: scale(1.65);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.75);
+        opacity: 0;
+      }
+    }
+    .mic-ripple-1 {
+      animation: micPulseListening 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+    }
+    .mic-ripple-2 {
+      animation: micPulseListening 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) 0.6s infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-loader {
+      animation: spinSlow 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-[#F8FAFC] text-[#0F172A] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Crisp Lucide-style inline SVG icons
+    const Icon = ({ name, size = 20, className = "" }) => {
+      const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 2,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        className,
+        "aria-hidden": "true"
+      };
+      switch (name) {
+        case "mic":
+          return (
+            <svg {...props}>
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+          );
+        case "volume-2":
+          return (
+            <svg {...props}>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          );
+        case "check":
+          return (
+            <svg {...props}>
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          );
+        case "x":
+          return (
+            <svg {...props}>
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          );
+        case "thermometer":
+          return (
+            <svg {...props}>
+              <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" />
+            </svg>
+          );
+        case "rotate-ccw":
+          return (
+            <svg {...props}>
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          );
+        case "brain":
+          return (
+            <svg {...props}>
+              <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+              <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+              <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
+            </svg>
+          );
+        case "wind":
+          return (
+            <svg {...props}>
+              <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
+              <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
+              <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
+            </svg>
+          );
+        case "droplets":
+          return (
+            <svg {...props}>
+              <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" />
+              <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" />
+            </svg>
+          );
+        case "activity":
+          return (
+            <svg {...props}>
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+          );
+        case "battery-low":
+          return (
+            <svg {...props}>
+              <rect width="16" height="10" x="2" y="7" rx="2" ry="2" />
+              <line x1="22" x2="22" y1="11" y2="13" />
+              <line x1="6" x2="6" y1="11" y2="13" />
+            </svg>
+          );
+        case "heart-pulse":
+          return (
+            <svg {...props}>
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+              <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+            </svg>
+          );
+        case "log-out":
+          return (
+            <svg {...props}>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" x2="9" y1="12" y2="12" />
+            </svg>
+          );
+        case "globe":
+          return (
+            <svg {...props}>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+              <path d="M2 12h20" />
+            </svg>
+          );
+        case "shield-check":
+          return (
+            <svg {...props}>
+              <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          );
+        case "loader-2":
+          return (
+            <svg {...props} className={`${className} spin-loader`}>
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+          );
+        case "user":
+          return (
+            <svg {...props}>
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          );
+        case "bot":
+          return (
+            <svg {...props}>
+              <path d="M12 8V4H8" />
+              <rect width="16" height="12" x="4" y="8" rx="2" />
+              <path d="M2 14h2" />
+              <path d="M20 14h2" />
+              <path d="M15 13v2" />
+              <path d="M9 13v2" />
+            </svg>
+          );
+        case "audio-wave":
+          return (
+            <svg {...props}>
+              <path d="M2 10v3" />
+              <path d="M6 6v11" />
+              <path d="M10 3v18" />
+              <path d="M14 8v7" />
+              <path d="M18 5v13" />
+              <path d="M22 10v3" />
+            </svg>
+          );
+        case "alert-triangle":
+          return (
+            <svg {...props}>
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+          );
+        default:
+          return null;
+      }
+    };
+
+    const SYMPTOMS = [
+      { id: "bukhar", hi: "बुखार", en: "Bukhar", icon: "thermometer", msgHi: "मुझे बुखार भी लग रहा है।", msgEn: "Mujhe bukhar bhi lag raha hai." },
+      { id: "sar-dard", hi: "सर दर्द", en: "Sar Dard", icon: "brain", msgHi: "मेरे सर में दर्द हो रहा है।", msgEn: "Mere sar mein dard ho raha hai." },
+      { id: "khaansi", hi: "खांसी", en: "Khaansi", icon: "wind", msgHi: "मुझे खांसी की दिक्कत भी है।", msgEn: "Mujhe khaansi ki dikkat bhi hai." },
+      { id: "chakkar", hi: "चक्कर", en: "Chakkar", icon: "rotate-ccw", msgHi: "मुझे चक्कर भी आ रहे हैं।", msgEn: "Mujhe chakkar bhi aa rahe hain." },
+      { id: "pet-dard", hi: "पेट दर्द", en: "Pet Dard", icon: "activity", msgHi: "मेरे पेट में हल्का दर्द है।", msgEn: "Mere pet mein halka dard hai." },
+      { id: "ulti", hi: "उल्टी", en: "Ulti", icon: "droplets", msgHi: "जी मिचला रहा है और उल्टी जैसा लग रहा है।", msgEn: "Jee michla raha hai aur ulti jaisa lag raha hai." },
+      { id: "kamzori", hi: "कमजोरी", en: "Kamzori", icon: "battery-low", msgHi: "शरीर में बहुत कमजोरी महसूस हो रही है।", msgEn: "Shareer mein bahut kamzori mehsoos ho rahi hai." },
+      { id: "saans", hi: "सांस में दिक्कत", en: "Saans Dikkat", icon: "heart-pulse", msgHi: "सीढ़ियां चढ़ने पर सांस फूल रही है।", msgEn: "Seedhiyan chadhne par saans phool rahi hai." }
+    ];
+
+    const INITIAL_MESSAGES = [
+      {
+        id: 1,
+        sender: "ai",
+        hi: "नमस्ते रमेश जी! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।",
+        en: "Namaste Ramesh ji! Main Vani hoon. Aaj aapko kya takleef hai? Aaram se boliye."
+      },
+      {
+        id: 2,
+        sender: "patient",
+        hi: "दो दिन से बुखार आ रहा है, थोड़ा सर दर्द भी है।",
+        en: "Do din se bukhar aa raha hai, thoda sar dard bhi hai."
+      },
+      {
+        id: 3,
+        sender: "ai",
+        hi: "नमस्ते रमेश जी! क्या बुखार के साथ ठंड या कंपकंपी भी लग रही है? कोई दवा ली है?",
+        en: "Namaste Ramesh ji! Kya bukhar ke saath thand ya kampkampi bhi lag rahi hai? Koi dawa li hai?"
+      }
+    ];
+
+    function WaveformCanvas({ voiceState }) {
+      const canvasRef = useRef(null);
+      const barsRef = useRef(Array.from({ length: 32 }, (_, i) => 6 + Math.sin(i * 0.4) * 3));
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        let animId;
+
+        const render = () => {
+          const width = canvas.width;
+          const height = canvas.height;
+          ctx.clearRect(0, 0, width, height);
+
+          const barCount = 32;
+          const gap = 4;
+          const barWidth = (width - gap * (barCount - 1)) / barCount;
+
+          for (let i = 0; i < barCount; i++) {
+            let target = 5;
+            if (voiceState === "listening") {
+              const wave = Math.abs(Math.sin(Date.now() * 0.006 + i * 0.45));
+              target = 8 + wave * (height - 14) * (0.45 + 0.55 * Math.random());
+            } else if (voiceState === "speaking") {
+              const wave = Math.abs(Math.cos(Date.now() * 0.005 + i * 0.35));
+              target = 8 + wave * (height * 0.65);
+            } else if (voiceState === "processing") {
+              const wave = Math.abs(Math.sin(Date.now() * 0.004 + i * 0.25));
+              target = 6 + wave * 14;
+            } else {
+              target = 5 + Math.abs(Math.sin(i * 0.4)) * 4;
+            }
+
+            barsRef.current[i] += (target - barsRef.current[i]) * 0.24;
+            const barH = Math.max(4, barsRef.current[i]);
+            const x = i * (barWidth + gap);
+            const y = (height - barH) / 2;
+
+            if (voiceState === "listening") {
+              ctx.fillStyle = i % 2 === 0 ? "#059669" : "#0EA5E9";
+            } else if (voiceState === "processing") {
+              ctx.fillStyle = "#D97706";
+            } else if (voiceState === "speaking") {
+              ctx.fillStyle = "#0369A1";
+            } else {
+              ctx.fillStyle = "#CBD5E1";
+            }
+
+            ctx.beginPath();
+            ctx.roundRect(x, y, barWidth, barH, barWidth / 2);
+            ctx.fill();
+          }
+          animId = requestAnimationFrame(render);
+        };
+
+        render();
+        return () => cancelAnimationFrame(animId);
+      }, [voiceState]);
+
+      return (
+        <canvas
+          ref={canvasRef}
+          width={320}
+          height={48}
+          aria-label="Live audio frequency waveform"
+          className="w-full max-w-[320px] h-12"
+        />
+      );
+    }
+
+    function App() {
+      const [langMode, setLangMode] = useState("hi"); // "hi" | "hinglish"
+      const [voiceState, setVoiceState] = useState("listening"); // "idle" | "listening" | "processing" | "speaking"
+      const [messages, setMessages] = useState(INITIAL_MESSAGES);
+      const [selectedSymptoms, setSelectedSymptoms] = useState(["bukhar", "sar-dard"]);
+      const [step, setStep] = useState(2); // 1 | 2 | 3
+      const [confirmed, setConfirmed] = useState(false);
+      const [showEmergencyModal, setShowEmergencyModal] = useState(false);
+      const [loggedOutBanner, setLoggedOutBanner] = useState(false);
+
+      const chatEndRef = useRef(null);
+
+      useEffect(() => {
+        if (chatEndRef.current) {
+          chatEndRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }, [messages]);
+
+      const handleMicClick = () => {
+        if (voiceState === "idle") {
+          setVoiceState("listening");
+          setStep(1);
+          setConfirmed(false);
+        } else if (voiceState === "listening") {
+          setVoiceState("processing");
+          setTimeout(() => {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now(),
+                sender: "patient",
+                hi: "कल रात पैरासिटामोल 500mg ली थी, अभी थोड़ा चक्कर भी आ रहा है।",
+                en: "Kal raat Paracetamol 500mg li thi, abhi thoda chakkar bhi aa raha hai."
+              }
+            ]);
+            setSelectedSymptoms((prev) => (prev.includes("chakkar") ? prev : [...prev, "chakkar"]));
+            setVoiceState("idle");
+            setStep(2);
+          }, 1100);
+        } else {
+          setVoiceState("idle");
+        }
+      };
+
+      const handleReplayAudio = (msg) => {
+        setVoiceState("speaking");
+        try {
+          if (window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(msg.hi);
+            utter.lang = "hi-IN";
+            utter.onend = () => setVoiceState("idle");
+            window.speechSynthesis.speak(utter);
+          }
+        } catch (_) {}
+        setTimeout(() => setVoiceState((curr) => (curr === "speaking" ? "idle" : curr)), 2400);
+      };
+
+      const handleConfirmYes = () => {
+        setConfirmed(true);
+        setStep(3);
+        setVoiceState("idle");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            sender: "ai",
+            hi: "धन्यवाद रमेश जी! आपकी सारी जानकारी डॉ. राजेश मेहता (कक्ष सं. 3) को भेज दी गई है। कृपया अपनी बारी का इंतज़ार करें।",
+            en: "Dhanyavaad Ramesh ji! Aapki saari jaankari Dr. Rajesh Mehta (OPD Room 3) ko bhej di gayi hai."
+          }
+        ]);
+      };
+
+      const handleConfirmNo = () => {
+        setConfirmed(false);
+        setStep(1);
+        setVoiceState("listening");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            sender: "ai",
+            hi: "जी, क्या बदलाव करना है? कृपया बोलकर बताएं।",
+            en: "Ji, kya badlav karna hai? Kripya bolkar batayein."
+          }
+        ]);
+      };
+
+      const toggleSymptom = (sym) => {
+        const isAlreadySelected = selectedSymptoms.includes(sym.id);
+        if (isAlreadySelected) {
+          setSelectedSymptoms((prev) => prev.filter((id) => id !== sym.id));
+        } else {
+          setSelectedSymptoms((prev) => [...prev, sym.id]);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now(),
+              sender: "patient",
+              hi: sym.msgHi,
+              en: sym.msgEn
+            }
+          ]);
+        }
+      };
+
+      const bannerConfig = {
+        listening: {
+          hi: "सुन रही हूँ... अपनी तकलीफ़ आराम से बताइए।",
+          en: "Sun rahi hoon... Apni takleef aaram se bataiye",
+          badgeBg: "bg-[#ECFDF5] border-[#A7F3D0] text-[#059669]"
+        },
+        processing: {
+          hi: "समझ रही हूँ... कृपया थोड़ा इंतज़ार करें।",
+          en: "Samajh rahi hoon... Kripya thoda intezar karein",
+          badgeBg: "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]"
+        },
+        speaking: {
+          hi: "वाणी बोल रही है... कृपया ध्यान से सुनें।",
+          en: "Vani bol rahi hai... Kripya dhyan se sunein",
+          badgeBg: "bg-[#F0F9FF] border-[#BAE6FD] text-[#0369A1]"
+        },
+        idle: {
+          hi: "माइक बटन दबाएं और बोलना शुरू करें।",
+          en: "Tap mic button to speak",
+          badgeBg: "bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]"
+        }
+      }[voiceState];
+
+      return (
+        <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+          {/* 1. Top Personalized Patient Navigation Bar */}
+          <header className="bg-[#FFFFFF] border-b border-[#CBD5E1] px-4 md:px-6 py-3 sticky top-0 z-20">
+            <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              {/* Brand Logo */}
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#0369A1] text-white flex items-center justify-center shrink-0">
+                  <Icon name="audio-wave" size={22} />
+                </div>
+                <div>
+                  <span className="font-manrope font-bold text-lg tracking-tight text-[#0F172A] block leading-tight">
+                    VaniCare OPD
+                  </span>
+                  <span className="font-devanagari text-xs text-[#475569]">
+                    डिजिटल रोगी स्वागत केंद्र
+                  </span>
+                </div>
+              </div>
+
+              {/* Active Patient Badge & Assigned Doctor */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-2.5 bg-[#F0F9FF] border border-[#BAE6FD] rounded-2xl px-3.5 py-1.5">
+                  <div className="w-8 h-8 rounded-full bg-[#0369A1] text-white flex items-center justify-center shrink-0">
+                    <Icon name="user" size={16} />
+                  </div>
+                  <div>
+                    <p className="font-manrope font-bold text-sm text-[#0F172A] leading-tight">
+                      रमेश कुमार (Ramesh Kumar), 34M
+                    </p>
+                    <p className="font-public text-xs text-[#0369A1] font-medium tabular-nums">
+                      OPD टोकन #104 · मोबाइल: +91 98765 43210
+                    </p>
+                  </div>
+                </div>
+
+                <div className="hidden lg:flex items-center gap-2 bg-[#F1F5F9] border border-[#CBD5E1] rounded-2xl px-3.5 py-2">
+                  <span className="w-2 h-2 rounded-full bg-[#005C55]" aria-hidden="true"></span>
+                  <span className="font-manrope font-semibold text-xs text-[#0F172A]">
+                    डॉ. राजेश मेहता (Dr. Rajesh Mehta) · कक्ष सं. 3 (OPD Room 3)
+                  </span>
+                </div>
+              </div>
+
+              {/* Controls: Language Toggle & Log Out */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLangMode((m) => (m === "hi" ? "hinglish" : "hi"))}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F1F5F9] border border-[#CBD5E1] hover:bg-[#E2E8F0] font-manrope font-semibold text-xs text-[#0F172A] transition-colors"
+                >
+                  <Icon name="globe" size={15} className="text-[#0369A1]" />
+                  <span>{langMode === "hi" ? "हिंदी (Devanagari)" : "Hinglish (Roman)"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLoggedOutBanner(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1] hover:bg-[#FEE2E2] hover:border-[#B91C1C] hover:text-[#B91C1C] font-manrope font-semibold text-xs text-[#0F172A] transition-colors"
+                >
+                  <Icon name="log-out" size={15} />
+                  <span>लॉग आउट (Log Out)</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {loggedOutBanner && (
+            <div role="status" className="max-w-6xl w-full mx-auto px-4 pt-3">
+              <div className="bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                <span className="font-devanagari text-sm font-medium">
+                  सत्र समाप्त करने के लिए तैयार — कियोस्क रीसेट हो रहा है। (Kiosk session reset ready)
+                </span>
+                <button type="button" onClick={() => setLoggedOutBanner(false)} className="text-xs font-manrope font-bold underline">
+                  जारी रखें (Resume)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Main Kiosk Workspace */}
+          <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 flex flex-col gap-5">
+
+            {/* 2. Intake Progress Stepper */}
+            <nav aria-label="Intake progress" className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-3.5 md:px-6">
+              <ol className="grid grid-cols-3 gap-2 md:gap-4 items-center">
+                {[
+                  { num: 1, hi: "1. तकलीफ़ बताएं", en: "Voice Intake" },
+                  { num: 2, hi: "2. पुष्टि करें", en: "Verification" },
+                  { num: 3, hi: "3. डॉक्टर को भेजा गया", en: "Ready for Doctor" }
+                ].map((item) => {
+                  const isDone = step > item.num || (item.num === 3 && confirmed);
+                  const isActive = step === item.num && !isDone;
+                  return (
+                    <li key={item.num} className="flex items-center gap-2.5">
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center font-manrope font-bold text-sm shrink-0 ${
+                          isDone
+                            ? "bg-[#15803D] text-white"
+                            : isActive
+                            ? "bg-[#0369A1] text-white"
+                            : "bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]"
+                        }`}
+                      >
+                        {isDone ? <Icon name="check" size={16} /> : item.num}
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`font-devanagari font-semibold text-xs md:text-sm leading-tight ${isActive || isDone ? "text-[#0F172A]" : "text-[#64748B]"}`}>
+                          {item.hi}
+                        </p>
+                        <p className="font-public text-[11px] text-[#64748B] hidden sm:block">
+                          ({item.en})
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+
+            {/* Primary 2-Column Responsive Kiosk Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+              {/* Left Column: Hero Voice Centerpiece + Read-Back Card */}
+              <div className="lg:col-span-5 flex flex-col gap-5">
+
+                {/* 3. Hero Voice Centerpiece */}
+                <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-6 min-h-[280px] flex flex-col items-center justify-center gap-5 text-center">
+                  {/* Dynamic Hindi Instruction Banner */}
+                  <div className={`px-4 py-2 rounded-2xl border ${bannerConfig.badgeBg}`}>
+                    <p className="font-devanagari font-semibold text-base md:text-lg leading-snug">
+                      {langMode === "hi" ? bannerConfig.hi : bannerConfig.en}
+                    </p>
+                    <p className="font-public text-xs opacity-85 mt-0.5">
+                      {langMode === "hi" ? bannerConfig.en : bannerConfig.hi}
+                    </p>
+                  </div>
+
+                  {/* 96px Large Circular Pulsing Mic Button */}
+                  <div className="relative flex items-center justify-center my-2">
+                    {voiceState === "listening" && (
+                      <>
+                        <span className="mic-ripple-1 absolute w-24 h-24 rounded-full bg-[#059669]" aria-hidden="true"></span>
+                        <span className="mic-ripple-2 absolute w-24 h-24 rounded-full bg-[#0EA5E9]" aria-hidden="true"></span>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleMicClick}
+                      aria-label={voiceState === "listening" ? "Stop listening" : "Tap microphone to speak"}
+                      className={`relative z-10 w-24 h-24 rounded-full flex items-center justify-center text-white shadow-md transition-colors focus:outline-none focus:ring-4 focus:ring-[#0369A1]/30 ${
+                        voiceState === "listening"
+                          ? "bg-[#059669]"
+                          : voiceState === "processing"
+                          ? "bg-[#D97706]"
+                          : "bg-[#0369A1]"
+                      }`}
+                    >
+                      {voiceState === "processing" ? (
+                        <Icon name="loader-2" size={36} />
+                      ) : voiceState === "speaking" ? (
+                        <Icon name="volume-2" size={36} />
+                      ) : (
+                        <Icon name="mic" size={36} />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* 32-Bar Live Waveform Canvas */}
+                  <WaveformCanvas voiceState={voiceState} />
+
+                  <p className="font-public text-xs text-[#64748B]">
+                    {voiceState === "listening"
+                      ? "बोलना समाप्त होने पर माइक दबाएं (Tap mic when done)"
+                      : "बोलने के लिए माइक दबाएं (Tap mic to speak)"}
+                  </p>
+                </section>
+
+                {/* 5. Verbal Read-Back Confirmation Card */}
+                <section className={`rounded-2xl border p-5 flex flex-col gap-4 ${confirmed ? "bg-[#ECFDF5] border-[#15803D]" : "bg-[#FFFFFF] border-[#0369A1]"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[#005C55]">
+                      <Icon name="shield-check" size={22} />
+                      <h2 className="font-manrope font-bold text-base">
+                        सत्यापन (Verbal Confirmation Check)
+                      </h2>
+                    </div>
+                    {confirmed && (
+                      <span className="px-2.5 py-1 rounded-full bg-[#15803D] text-white font-manrope font-bold text-xs">
+                        CONFIRMED
+                      </span>
+                    )}
+                  </div>
+
+                  <blockquote className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-4 font-devanagari text-base md:text-lg text-[#0F172A] leading-relaxed">
+                    "रमेश जी, मैंने यह समझा: 3 दिन से बुखार है, थोड़ा सर दर्द और चक्कर आ रहे हैं, और कल रात पैरासिटामोल 500mg ली थी। क्या यह सही है?"
+                  </blockquote>
+
+                  {/* Two Large High-Contrast Touch Buttons (min 56px touch target) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={handleConfirmYes}
+                      className="min-h-[56px] px-4 py-3 rounded-xl bg-[#15803D] hover:bg-[#166534] text-[#FFFFFF] font-manrope font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Icon name="check" size={20} />
+                      <span>हाँ, बिल्कुल सही है (Haan - Sahi hai)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmNo}
+                      className="min-h-[56px] px-4 py-3 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#CBD5E1] text-[#0F172A] font-manrope font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Icon name="x" size={20} />
+                      <span>नहीं, कुछ बदलना है (Nahi - Galat hai)</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              {/* Right Column: Bilingual Speech Stream + 8-Symptom Touch Grid */}
+              <div className="lg:col-span-7 flex flex-col gap-5">
+
+                {/* 4. Bilingual Conversational Speech Stream */}
+                <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-5 flex flex-col gap-4">
+                  <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                    <h2 className="font-manrope font-bold text-base text-[#0F172A]">
+                      बातचीत (Bilingual Voice Transcript)
+                    </h2>
+                    <span className="font-public text-xs text-[#64748B]">
+                      {messages.length} संदेश
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-3.5 max-h-[320px] overflow-y-auto pr-1">
+                    {messages.map((msg) =>
+                      msg.sender === "patient" ? (
+                        <div key={msg.id} className="flex justify-end">
+                          <div className="max-w-[85%] bg-[#F0F9FF] border border-[#BAE6FD] text-[#0F172A] rounded-[24px] rounded-br-sm px-4 py-3 flex items-start gap-2.5">
+                            <div className="flex-1">
+                              <p className="font-devanagari font-semibold text-base leading-snug">
+                                {langMode === "hi" ? msg.hi : msg.en}
+                              </p>
+                              <p className="font-public text-xs text-[#475569] mt-1">
+                                {langMode === "hi" ? msg.en : msg.hi}
+                              </p>
+                            </div>
+                            <span className="w-7 h-7 rounded-full bg-[#0369A1] text-white flex items-center justify-center shrink-0 mt-0.5">
+                              <Icon name="user" size={14} />
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div key={msg.id} className="flex justify-start">
+                          <div className="max-w-[88%] bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] rounded-[24px] rounded-bl-sm px-4 py-3 flex items-start gap-2.5">
+                            <span className="w-7 h-7 rounded-full bg-[#005C55] text-white flex items-center justify-center shrink-0 mt-0.5">
+                              <Icon name="bot" size={14} />
+                            </span>
+                            <div className="flex-1">
+                              <p className="font-devanagari font-semibold text-base leading-snug">
+                                {langMode === "hi" ? msg.hi : msg.en}
+                              </p>
+                              <p className="font-public text-xs text-[#475569] mt-1">
+                                {langMode === "hi" ? msg.en : msg.hi}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleReplayAudio(msg)}
+                              aria-label="Replay audio"
+                              className="w-9 h-9 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0369A1] flex items-center justify-center shrink-0 transition-colors"
+                            >
+                              <Icon name="volume-2" size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
+                </section>
+
+                {/* 6. Quick Touch Fallback Grid (8 Common OPD Symptoms) */}
+                <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-5 flex flex-col gap-4">
+                  <div>
+                    <h2 className="font-manrope font-bold text-base text-[#0F172A]">
+                      स्क्रीन पर छूकर लक्षण चुनें (Touch to Add Symptoms)
+                    </h2>
+                    <p className="font-devanagari text-xs text-[#64748B] mt-0.5">
+                      आवाज़ स्पष्ट न होने पर नीचे दिए गए विकल्पों को दबाएं
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {SYMPTOMS.map((sym) => {
+                      const active = selectedSymptoms.includes(sym.id);
+                      return (
+                        <button
+                          key={sym.id}
+                          type="button"
+                          onClick={() => toggleSymptom(sym)}
+                          className={`relative min-h-[76px] p-3 rounded-2xl border text-left flex flex-col justify-between gap-2 transition-colors ${
+                            active
+                              ? "bg-[#F0F9FF] border-[#0369A1] text-[#0F172A]"
+                              : "bg-[#FFFFFF] border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${active ? "bg-[#0369A1] text-white" : "bg-[#F1F5F9] text-[#005C55]"}`}>
+                              <Icon name={sym.icon} size={18} />
+                            </span>
+                            {active && (
+                              <span className="w-5 h-5 rounded-full bg-[#0369A1] text-white flex items-center justify-center">
+                                <Icon name="check" size={12} />
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-devanagari font-bold text-sm leading-tight">{sym.hi}</p>
+                            <p className="font-public text-xs text-[#475569]">{sym.en}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </main>
+
+          {/* 7. Safety Footer & Status Disclaimer */}
+          <footer className="bg-[#FFFFFF] border-t border-[#CBD5E1] px-4 md:px-6 py-3.5 mt-auto">
+            <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+              <p className="font-devanagari text-xs text-[#475569]">
+                वाणीकेयर केवल आपकी बात डॉक्टर तक पहुँचाने में मदद करता है। सभी चिकित्सीय जांच और दवा का निर्णय डॉक्टर साहब लेंगे।
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowEmergencyModal(true)}
+                className="font-devanagari text-xs font-semibold text-[#B91C1C] hover:underline shrink-0"
+              >
+                यदि सीने में तेज दर्द या सांस लेने में बहुत कठिनाई हो, तो तुरंत इमरजेंसी कक्ष में संपर्क करें।
+              </button>
+            </div>
+          </footer>
+
+          {/* Emergency Alert Modal */}
+          {showEmergencyModal && (
+            <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#0F172A]/50 flex items-center justify-center p-4">
+              <div className="bg-[#FFFFFF] border-2 border-[#B91C1C] rounded-2xl max-w-md w-full p-6 flex flex-col gap-4">
+                <div className="flex items-center gap-3 text-[#B91C1C]">
+                  <div className="w-10 h-10 rounded-full bg-[#FEE2E2] flex items-center justify-center shrink-0">
+                    <Icon name="alert-triangle" size={22} />
+                  </div>
+                  <h3 className="font-manrope font-bold text-lg">आपातकालीन सहायता (Emergency Alert)</h3>
+                </div>
+                <p className="font-devanagari text-base text-[#0F172A]">
+                  यदि आपको सीने में तेज दर्द, सांस लेने में गंभीर कठिनाई, या बेहोशी महसूस हो रही है, तो कृपया प्रतीक्षा न करें—सीधे इमरजेंसी वार्ड (ग्राउंड फ्लोर) में जाएं या नर्सिंग डेस्क को सूचित करें।
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowEmergencyModal(false)}
+                  className="min-h-[48px] w-full rounded-xl bg-[#B91C1C] text-white font-manrope font-bold text-sm"
+                >
+                  ठीक है (Close)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+
+
+</body></html>

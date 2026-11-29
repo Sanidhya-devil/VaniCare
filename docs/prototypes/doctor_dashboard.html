@@ -1,0 +1,1169 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaniCare OPD — Doctor Clinical Dashboard (/doctor)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'routine': '#047857',
+        'on-routine': '#FFFFFF',
+        'routine-container': '#ECFDF5',
+        'on-routine-container': '#065F46',
+        'urgent': '#B45309',
+        'on-urgent': '#FFFFFF',
+        'urgent-container': '#FFFBEB',
+        'on-urgent-container': '#92400E',
+        'emergency': '#B91C1C',
+        'on-emergency': '#FFFFFF',
+        'emergency-container': '#FEF2F2',
+        'on-emergency-container': '#991B1B',
+        'light-primary': '#005C55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F766E',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006399',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0F2FE',
+        'light-on-secondary-container': '#004F7B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF8',
+        'light-on-background': '#181C1C',
+        'light-surface': '#F7FAF8',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4F3',
+        'light-surface-container': '#EBEFED',
+        'light-surface-container-high': '#E5E9E7',
+        'light-on-surface': '#181C1C',
+        'light-on-surface-variant': '#3E4947',
+        'light-outline': '#6E7977',
+        'light-outline-variant': '#BDC9C6',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'hindi': ['"Noto Sans Devanagari"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'hindi-lg': ['22px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'hindi-md': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'hindi-sm': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@500;600;700;800&amp;family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Public Sans', 'Noto Sans Devanagari', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .font-manrope { font-family: 'Manrope', 'Noto Sans Devanagari', sans-serif; }
+    .font-public { font-family: 'Public Sans', 'Noto Sans Devanagari', sans-serif; }
+    .font-devanagari { font-family: 'Noto Sans Devanagari', 'Public Sans', sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    @keyframes emergencyPulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.35); }
+      70% { box-shadow: 0 0 0 10px rgba(185, 28, 28, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); }
+    }
+    .emergency-pulse {
+      animation: emergencyPulseRing 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-[#F8FAFC] text-[#0F172A] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // Crisp Lucide-style inline SVG icons
+    const Icon = ({ name, size = 18, className = "" }) => {
+      const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 2,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        className,
+        "aria-hidden": "true"
+      };
+      switch (name) {
+        case "stethoscope":
+          return (
+            <svg {...props}>
+              <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+              <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+              <circle cx="20" cy="10" r="2" />
+            </svg>
+          );
+        case "shield-check":
+          return (
+            <svg {...props}>
+              <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          );
+        case "alert-triangle":
+          return (
+            <svg {...props}>
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+          );
+        case "siren":
+          return (
+            <svg {...props}>
+              <path d="M7 18v-6a5 5 0 1 1 10 0v6" />
+              <path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" />
+              <path d="M21 12h1" />
+              <path d="M18.5 4.5 18 5" />
+              <path d="M2 12h1" />
+              <path d="M12 2v1" />
+              <path d="m4.929 4.929.707.707" />
+              <path d="M12 12v6" />
+            </svg>
+          );
+        case "clipboard-list":
+          return (
+            <svg {...props}>
+              <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+              <path d="M12 11h4" />
+              <path d="M12 16h4" />
+              <path d="M8 11h.01" />
+              <path d="M8 16h.01" />
+            </svg>
+          );
+        case "history":
+          return (
+            <svg {...props}>
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l4 2" />
+            </svg>
+          );
+        case "file-json":
+          return (
+            <svg {...props}>
+              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+              <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+              <path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1" />
+              <path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1" />
+            </svg>
+          );
+        case "printer":
+          return (
+            <svg {...props}>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+              <rect width="12" height="8" x="6" y="14" rx="1" />
+            </svg>
+          );
+        case "rotate-ccw":
+          return (
+            <svg {...props}>
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          );
+        case "info":
+          return (
+            <svg {...props}>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4" />
+              <path d="M12 8h.01" />
+            </svg>
+          );
+        case "volume-2":
+          return (
+            <svg {...props}>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          );
+        case "check":
+          return (
+            <svg {...props}>
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          );
+        case "clock":
+          return (
+            <svg {...props}>
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          );
+        case "users":
+          return (
+            <svg {...props}>
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          );
+        case "log-out":
+          return (
+            <svg {...props}>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" x2="9" y1="12" y2="12" />
+            </svg>
+          );
+        case "message-square":
+          return (
+            <svg {...props}>
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          );
+        case "x":
+          return (
+            <svg {...props}>
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          );
+        case "copy":
+          return (
+            <svg {...props}>
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+            </svg>
+          );
+        default:
+          return null;
+      }
+    };
+
+    const CASES = [
+      {
+        id: "OPD-104",
+        token: "OPD #104",
+        name: "Ramesh Kumar",
+        ageSex: "34M",
+        mobile: "+91 98765 43210",
+        queueBadge: "Routine Queue",
+        triage: "routine", // routine | urgent | emergency
+        intakeStatus: "READY FOR DOCTOR",
+        triageTitle: "ROUTINE / गैर-आपातकालीन",
+        triageRationale: "Uncomplicated acute febrile illness (3 days) without red-flag respiratory or hemodynamic signs.",
+        soap: {
+          subjective: {
+            chiefComplaint: {
+              term: "Fever",
+              hinglish: "bukhar",
+              verbatimHi: "दो दिन से... नहीं ३ दिन से बुखार आ रहा है और चक्कर आते हैं।",
+              verbatimEn: "2 din se... nahi 3 din se bukhar aa raha hai aur chakkar aate hain.",
+              confidence: "98% ASR confidence",
+              timestamp: "Turn 1 @ 09:14 AM"
+            },
+            duration: "3 days",
+            durationBadge: "Corrected: 2 -> 3 days",
+            severity: "Moderate (38.4°C reported)",
+            associatedSymptoms: [
+              {
+                term: "Headache",
+                hinglish: "sar dard",
+                verbatimHi: "माथे के आगे हल्का सर दर्द भी बना हुआ है।",
+                verbatimEn: "Maathe ke aage halka sar dard bhi bana hua hai.",
+                confidence: "96% ASR confidence",
+                timestamp: "Turn 1 @ 09:14 AM"
+              },
+              {
+                term: "Dizziness",
+                hinglish: "chakkar aana",
+                verbatimHi: "खड़े होने पर थोड़ा चक्कर जैसा महसूस होता है।",
+                verbatimEn: "Khade hone par thoda chakkar jaisa mehsoos hota hai.",
+                confidence: "95% ASR confidence",
+                timestamp: "Turn 2 @ 09:15 AM"
+              }
+            ],
+            medications: "Paracetamol 500mg (1 dose last night)",
+            allergies: { label: "No known drug allergies", isAlert: false }
+          },
+          objective: {
+            temp: "101.2°F (patient-reported)",
+            pulse: "Not measured at intake",
+            spo2: "Not measured at intake"
+          },
+          assessment: {
+            priority: "Routine OPD Queue",
+            redFlags: "None reported (no chest pain, breathlessness, or altered sensorium)"
+          },
+          plan: {
+            status: "Pending attending physician examination and clinical prescription",
+            note: "Awaiting physical exam, vitals verification, and diagnostic orders."
+          }
+        },
+        audits: [
+          { time: "09:14 AM", text: "Duration: 2 -> 3 days · Patient clarified onset during read-back" },
+          { time: "09:15 AM", text: "Medications: None -> Paracetamol 500mg · Captured self-medication history" }
+        ],
+        transcript: [
+          { speaker: "Patient", time: "09:14 AM", hi: "दो दिन से... नहीं ३ दिन से बुखार आ रहा है और चक्कर आते हैं।", en: "2 din se... nahi 3 din se bukhar aa raha hai aur chakkar aate hain." },
+          { speaker: "VaniCare", time: "09:14 AM", hi: "क्या आपने कोई दवा ली है? और क्या सांस लेने में कोई दिक्कत है?", en: "Kya aapne koi dawa li hai? Aur kya saans lene mein koi dikkat hai?" },
+          { speaker: "Patient", time: "09:15 AM", hi: "कल रात पैरासिटामोल 500mg ली थी। सांस की कोई दिक्कत नहीं है।", en: "Kal raat Paracetamol 500mg li thi. Saans ki koi dikkat nahi hai." }
+        ]
+      },
+      {
+        id: "OPD-109",
+        token: "OPD #109",
+        name: "Shanti Devi",
+        ageSex: "68F",
+        mobile: "+91 98290 11223",
+        queueBadge: "Urgent Priority",
+        triage: "urgent",
+        intakeStatus: "READY FOR DOCTOR",
+        triageTitle: "URGENT / प्राथमिकता",
+        triageRationale: "Elderly patient (68y) with persistent cough, dizziness on standing, and reduced oral intake.",
+        soap: {
+          subjective: {
+            chiefComplaint: {
+              term: "Persistent Cough",
+              hinglish: "lagatar khaansi",
+              verbatimHi: "पांच दिन से सूखी खांसी है और कमज़ोरी बहुत लग रही है।",
+              verbatimEn: "Paanch din se sookhi khaansi hai aur kamzori bahut lag rahi hai.",
+              confidence: "97% ASR confidence",
+              timestamp: "Turn 1 @ 09:22 AM"
+            },
+            duration: "5 days",
+            durationBadge: "Corrected: 4 -> 5 days",
+            severity: "Moderate–High (elderly, poor intake)",
+            associatedSymptoms: [
+              {
+                term: "Orthostatic Dizziness",
+                hinglish: "uthte hi chakkar",
+                verbatimHi: "बिस्तर से उठते ही आँखों के आगे अंधेरा और चक्कर आता है।",
+                verbatimEn: "Bistar se uthte hi aankhon ke aage andhera aur chakkar aata hai.",
+                confidence: "94% ASR confidence",
+                timestamp: "Turn 2 @ 09:23 AM"
+              },
+              {
+                term: "Anorexia / Fatigue",
+                hinglish: "bhookh na lagna",
+                verbatimHi: "कल से ठीक से खाना-पानी भी नहीं लिया है।",
+                verbatimEn: "Kal se theek se khana-paani bhi nahi liya hai.",
+                confidence: "96% ASR confidence",
+                timestamp: "Turn 2 @ 09:23 AM"
+              }
+            ],
+            medications: "Home herbal decoction (kadha) only",
+            allergies: { label: "Sulfa drugs", isAlert: true }
+          },
+          objective: {
+            temp: "99.8°F (patient-reported)",
+            pulse: "Not measured at intake",
+            spo2: "Not measured at intake"
+          },
+          assessment: {
+            priority: "Urgent Priority OPD",
+            redFlags: "Elderly dehydration risk + postural dizziness; needs priority vitals & auscultation"
+          },
+          plan: {
+            status: "Priority physician assessment queued",
+            note: "Verify orthostatic BP, SpO2, and hydration status immediately."
+          }
+        },
+        audits: [
+          { time: "09:22 AM", text: "Duration: 4 -> 5 days · Daughter confirmed onset during read-back" },
+          { time: "09:23 AM", text: "Allergies: Unknown -> Sulfa drugs · Flagged via allergy prompt" }
+        ],
+        transcript: [
+          { speaker: "Patient", time: "09:22 AM", hi: "पांच दिन से सूखी खांसी है और कमज़ोरी बहुत लग रही है।", en: "Paanch din se sookhi khaansi hai aur kamzori bahut lag rahi hai." },
+          { speaker: "Patient", time: "09:23 AM", hi: "बिस्तर से उठते ही चक्कर आता है और सल्फा दवा से एलर्जी है।", en: "Bistar se uthte hi chakkar aata hai aur Sulfa dawa se allergy hai." }
+        ]
+      },
+      {
+        id: "OPD-112",
+        token: "OPD #112",
+        name: "Arvind Mehta",
+        ageSex: "56M",
+        mobile: "+91 94140 77889",
+        queueBadge: "EMERGENCY STAT",
+        triage: "emergency",
+        intakeStatus: "EMERGENCY",
+        triageTitle: "EMERGENCY / तत्काल आपातकालीन (STAT)",
+        triageRationale: "Acute central chest tightness radiating to left arm with diaphoresis and dyspnea — immediate triage escalation.",
+        soap: {
+          subjective: {
+            chiefComplaint: {
+              term: "Central Chest Tightness",
+              hinglish: "seene mein jakdan",
+              verbatimHi: "आधे घंटे से सीने के बीच में भारीपन और बाएं हाथ में दर्द जा रहा है।",
+              verbatimEn: "Aadhe ghante se seene ke beech mein bharipan aur baayein haath mein dard ja raha hai.",
+              confidence: "99% ASR confidence",
+              timestamp: "Turn 1 @ 09:28 AM"
+            },
+            duration: "30 minutes (Acute)",
+            durationBadge: null,
+            severity: "Severe (Acute Red Flag)",
+            associatedSymptoms: [
+              {
+                term: "Diaphoresis",
+                hinglish: "thanda paseena",
+                verbatimHi: "अचानक बहुत ठंडा पसीना आ रहा है।",
+                verbatimEn: "Achanak bahut thanda paseena aa raha hai.",
+                confidence: "97% ASR confidence",
+                timestamp: "Turn 1 @ 09:28 AM"
+              },
+              {
+                term: "Dyspnea",
+                hinglish: "saans phoolna",
+                verbatimHi: "सांस लेने में भी काफी तकलीफ़ हो रही है।",
+                verbatimEn: "Saans lene mein bhi kaafi takleef ho rahi hai.",
+                confidence: "98% ASR confidence",
+                timestamp: "Turn 2 @ 09:29 AM"
+              }
+            ],
+            medications: "None taken today (Known hypertensive)",
+            allergies: { label: "No known drug allergies", isAlert: false }
+          },
+          objective: {
+            temp: "Afebrile (patient-reported)",
+            pulse: "Not measured at intake",
+            spo2: "Not measured at intake"
+          },
+          assessment: {
+            priority: "Emergency Immediate Transfer",
+            redFlags: "ACTIVE RED FLAGS: Chest pain radiating to left arm, diaphoresis, dyspnea"
+          },
+          plan: {
+            status: "STAT Emergency Room Escalation",
+            note: "Immediate 12-lead ECG, continuous SpO2/BP monitoring, and emergency physician evaluation."
+          }
+        },
+        audits: [
+          { time: "09:28 AM", text: "Auto-Escalated: Routine -> EMERGENCY STAT · Chest pain + diaphoresis detected" }
+        ],
+        transcript: [
+          { speaker: "Patient", time: "09:28 AM", hi: "आधे घंटे से सीने के बीच में भारीपन और बाएं हाथ में दर्द जा रहा है। ठंडा पसीना आ रहा है।", en: "Aadhe ghante se seene ke beech mein bharipan aur baayein haath mein dard ja raha hai. Thanda paseena aa raha hai." }
+        ]
+      }
+    ];
+
+    function App() {
+      const [activeCaseId, setActiveCaseId] = useState("OPD-104");
+      const [showTranscript, setShowTranscript] = useState(true);
+      const [activePopover, setActivePopover] = useState(null);
+      const [showJsonModal, setShowJsonModal] = useState(false);
+      const [showPrintModal, setShowPrintModal] = useState(false);
+      const [copiedJson, setCopiedJson] = useState(false);
+      const [sessionCleared, setSessionCleared] = useState(false);
+
+      const activeCase = CASES.find((c) => c.id === activeCaseId) || CASES[0];
+
+      const handleSelectCase = (id) => {
+        setActiveCaseId(id);
+        setActivePopover(null);
+        setSessionCleared(false);
+      };
+
+      const handlePlaySnippet = (textHi) => {
+        try {
+          if (window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(textHi);
+            u.lang = "hi-IN";
+            window.speechSynthesis.speak(u);
+          }
+        } catch (_) {}
+      };
+
+      const fhirPayload = {
+        resourceType: "Bundle",
+        type: "collection",
+        abdmCompliant: true,
+        dpdpAct2023Mode: "ephemeral-ram-only",
+        attendingPhysician: {
+          name: "Dr. Rajesh Mehta, MD",
+          nmcRegistration: "MCI-2018-847291",
+          council: "Delhi Medical Council",
+          opdRoom: "OPD Room #3"
+        },
+        patient: {
+          token: activeCase.token,
+          name: activeCase.name,
+          demographics: activeCase.ageSex,
+          mobile: activeCase.mobile
+        },
+        triage: {
+          level: activeCase.triage.toUpperCase(),
+          rationale: activeCase.triageRationale,
+          nonDiagnosticBoundary: true
+        },
+        soap: activeCase.soap,
+        selfCorrectionAudit: activeCase.audits
+      };
+
+      const handleCopyJson = () => {
+        const str = JSON.stringify(fhirPayload, null, 2);
+        try {
+          navigator.clipboard.writeText(str);
+        } catch (_) {}
+        setCopiedJson(true);
+        setTimeout(() => setCopiedJson(false), 2000);
+      };
+
+      const triageStyles = {
+        routine: {
+          box: "bg-[#DCFCE7] border-[#15803D] text-[#14532D]",
+          icon: "shield-check",
+          chip: "bg-[#15803D] text-white"
+        },
+        urgent: {
+          box: "bg-[#FEF3C7] border-[#B45309] text-[#78350F]",
+          icon: "alert-triangle",
+          chip: "bg-[#B45309] text-white"
+        },
+        emergency: {
+          box: "bg-[#FEE2E2] border-[#B91C1C] text-[#7F1D1D] emergency-pulse",
+          icon: "siren",
+          chip: "bg-[#B91C1C] text-white"
+        }
+      }[activeCase.triage];
+
+      return (
+        <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+          {/* 1. Top Clinical Navigation & Physician Identity Bar */}
+          <header className="bg-[#FFFFFF] border-b border-[#CBD5E1] px-4 lg:px-6 py-3 sticky top-0 z-30">
+            <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+              {/* Left: Brand & Doctor Profile */}
+              <div className="flex flex-wrap items-center gap-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#0369A1] text-white flex items-center justify-center shrink-0">
+                    <Icon name="stethoscope" size={21} />
+                  </div>
+                  <div>
+                    <span className="font-manrope font-extrabold text-lg tracking-tight text-[#0F172A] block leading-none">
+                      VaniCare OPD
+                    </span>
+                    <span className="font-public text-[11px] text-[#475569]">
+                      OPD Room #3 · General Medicine · District Hospital Jaipur
+                    </span>
+                  </div>
+                </div>
+
+                <div className="h-8 w-px bg-[#CBD5E1] hidden md:block"></div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-manrope font-bold text-sm text-[#0F172A]">
+                    Dr. Rajesh Mehta, MD (Internal Medicine)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#15803D]/30 text-[#14532D] font-manrope font-bold text-xs">
+                    <Icon name="shield-check" size={14} className="text-[#15803D]" />
+                    <span>NMC Verified Physician ✅ · Reg: MCI-2018-847291 (Delhi Medical Council)</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Right: OPD Stats & Log Out */}
+              <div className="flex items-center gap-2.5">
+                <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] font-manrope font-semibold text-xs text-[#0F172A] tabular-nums">
+                  <Icon name="users" size={15} className="text-[#0369A1]" />
+                  <span>Today: 24 Seen · 6 Waiting · 1 Emergency</span>
+                </div>
+
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1] hover:bg-[#F1F5F9] font-manrope font-semibold text-xs text-[#0F172A] transition-colors"
+                >
+                  <Icon name="log-out" size={15} />
+                  <span>Log Out</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Dashboard Container */}
+          <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 py-5 flex flex-col gap-4">
+
+            {/* 2. Live OPD Patient Queue Strip */}
+            <section aria-label="Live OPD Patient Queue" className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {CASES.map((c) => {
+                const isSelected = c.id === activeCaseId;
+                const borderClass =
+                  c.triage === "routine"
+                    ? "border-[#15803D]"
+                    : c.triage === "urgent"
+                    ? "border-[#B45309]"
+                    : "border-[#B91C1C] emergency-pulse";
+                const badgeClass =
+                  c.triage === "routine"
+                    ? "bg-[#DCFCE7] text-[#14532D]"
+                    : c.triage === "urgent"
+                    ? "bg-[#FEF3C7] text-[#78350F]"
+                    : "bg-[#FEE2E2] text-[#7F1D1D]";
+
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleSelectCase(c.id)}
+                    className={`text-left rounded-2xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? `bg-[#FFFFFF] ${borderClass} shadow-sm`
+                        : "bg-[#FFFFFF]/80 border-[#CBD5E1] hover:bg-[#FFFFFF]"
+                    }`}
+                  >
+                    <div>
+                      <p className="font-manrope font-bold text-sm text-[#0F172A] tabular-nums">
+                        {c.token} · {c.name}, {c.ageSex}
+                      </p>
+                      <p className="font-public text-xs text-[#475569] mt-0.5 tabular-nums">
+                        Mobile: {c.mobile}
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full font-manrope font-bold text-[11px] shrink-0 ${badgeClass}`}>
+                      {c.queueBadge}
+                    </span>
+                  </button>
+                );
+              })}
+            </section>
+
+            {/* 3. Top Action Toolbar & Session Status Header */}
+            <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-manrope font-bold text-sm text-[#0F172A] tabular-nums">
+                  Active Case: {activeCase.token} · {activeCase.name}, {activeCase.ageSex} · Mobile: {activeCase.mobile}
+                </span>
+                <span className={`px-2.5 py-1 rounded-full font-manrope font-bold text-[11px] ${triageStyles.chip}`}>
+                  {activeCase.intakeStatus}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowJsonModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] hover:bg-[#F1F5F9] font-manrope font-semibold text-xs text-[#0F172A]"
+                >
+                  <Icon name="file-json" size={15} className="text-[#0369A1]" />
+                  <span>Export JSON</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPrintModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] hover:bg-[#F1F5F9] font-manrope font-semibold text-xs text-[#0F172A]"
+                >
+                  <Icon name="printer" size={15} className="text-[#005C55]" />
+                  <span>Print / PDF Summary</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTranscript((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] hover:bg-[#F1F5F9] font-manrope font-semibold text-xs text-[#0F172A]"
+                >
+                  <Icon name="message-square" size={15} className="text-[#0369A1]" />
+                  <span>Toggle Raw Transcript</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSessionCleared(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FEE2E2] border border-[#B91C1C]/30 hover:bg-[#FECACA] font-manrope font-bold text-xs text-[#7F1D1D]"
+                >
+                  <Icon name="rotate-ccw" size={15} />
+                  <span>Next Patient (Clear Session)</span>
+                </button>
+              </div>
+            </section>
+
+            {/* DPDP Act 2023 Session Cleared Notice */}
+            {sessionCleared ? (
+              <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-8 text-center flex flex-col items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
+                  <Icon name="shield-check" size={24} />
+                </div>
+                <h2 className="font-manrope font-bold text-lg text-[#0F172A]">
+                  Session RAM Cleared (DPDP Act 2023 Compliant)
+                </h2>
+                <p className="font-public text-sm text-[#475569] max-w-md">
+                  Ephemeral patient voice transcript and temporary intake data for {activeCase.token} have been purged from workstation memory.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSessionCleared(false)}
+                  className="px-4 py-2 rounded-xl bg-[#0369A1] text-white font-manrope font-semibold text-sm"
+                >
+                  Restore Active Queue View
+                </button>
+              </section>
+            ) : (
+              <>
+                {/* 4. Full-Width Triage Urgency Header */}
+                <section className={`rounded-2xl border-2 px-5 py-4 flex flex-wrap items-center justify-between gap-3 ${triageStyles.box}`}>
+                  <div className="flex items-start sm:items-center gap-3">
+                    <Icon name={triageStyles.icon} size={26} className="shrink-0 mt-0.5 sm:mt-0" />
+                    <div>
+                      <h1 className="font-manrope font-extrabold text-base md:text-lg tracking-tight">
+                        {activeCase.triageTitle}
+                      </h1>
+                      <p className="font-public text-sm font-medium opacity-95">
+                        {activeCase.triageRationale}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono-code text-xs px-2.5 py-1 rounded-lg bg-[#FFFFFF]/70 font-medium">
+                    TRIAGE-CLASSIFIED
+                  </span>
+                </section>
+
+                {/* 5. Main Clinical Workspace (2-Column Grid: 65% / 35%) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+                  {/* Left Column (65% -> 8 cols): Live Structured S-O-A-P Card */}
+                  <section className="lg:col-span-8 bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-5 flex flex-col gap-5 relative">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
+                      <div className="flex items-center gap-2">
+                        <Icon name="clipboard-list" size={20} className="text-[#0369A1]" />
+                        <h2 className="font-manrope font-bold text-base text-[#0F172A]">
+                          Live Structured SOAP Summary
+                        </h2>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 font-public text-xs text-[#475569]">
+                        <Icon name="info" size={14} className="text-[#0369A1]" />
+                        Click any clinical term to inspect verbatim spoken patient word
+                      </span>
+                    </div>
+
+                    {/* S — Subjective */}
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="font-manrope font-extrabold text-xs uppercase tracking-wider text-[#0369A1]">
+                        S — Subjective (Patient Intake)
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-4">
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Chief Complaint</span>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <span className="font-public font-semibold text-sm text-[#0F172A]">
+                              {activeCase.soap.subjective.chiefComplaint.term}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setActivePopover(activeCase.soap.subjective.chiefComplaint)}
+                              className="px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0369A1]/40 text-[#0369A1] font-mono-code text-xs hover:bg-[#BAE6FD] transition-colors"
+                            >
+                              [{activeCase.soap.subjective.chiefComplaint.hinglish}]
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Duration</span>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <span className="font-public font-semibold text-sm text-[#0F172A]">
+                              {activeCase.soap.subjective.duration}
+                            </span>
+                            {activeCase.soap.subjective.durationBadge && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] font-manrope font-bold text-[11px]">
+                                {activeCase.soap.subjective.durationBadge}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Severity</span>
+                          <p className="font-public text-sm text-[#0F172A] mt-1">{activeCase.soap.subjective.severity}</p>
+                        </div>
+
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Associated Symptoms</span>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {activeCase.soap.subjective.associatedSymptoms.map((sym, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setActivePopover(sym)}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFFFFF] border border-[#0369A1]/40 text-[#0F172A] hover:bg-[#E0F2FE] text-xs font-medium transition-colors"
+                              >
+                                <span>{sym.term}</span>
+                                <span className="font-mono-code text-[#0369A1]">[{sym.hinglish}]</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Medications Taken</span>
+                          <p className="font-public text-sm text-[#0F172A] mt-1">{activeCase.soap.subjective.medications}</p>
+                        </div>
+
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569] block">Known Allergies</span>
+                          <span
+                            className={`inline-block mt-1 px-2.5 py-0.5 rounded-full font-manrope font-bold text-xs ${
+                              activeCase.soap.subjective.allergies.isAlert
+                                ? "bg-[#FEE2E2] text-[#7F1D1D] border border-[#B91C1C]/40"
+                                : "bg-[#E2E8F0] text-[#334155]"
+                            }`}
+                          >
+                            {activeCase.soap.subjective.allergies.label}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* O — Objective */}
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-manrope font-extrabold text-xs uppercase tracking-wider text-[#005C55]">
+                          O — Objective (Patient-Reported Vitals)
+                        </h3>
+                        <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#78350F] font-manrope font-bold text-[11px]">
+                          ⚠️ No clinical examination performed. Vitals patient-reported only.
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-3.5">
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569]">Temperature</span>
+                          <p className="font-public font-semibold text-sm text-[#0F172A] mt-0.5 tabular-nums">{activeCase.soap.objective.temp}</p>
+                        </div>
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569]">Pulse</span>
+                          <p className="font-public text-sm text-[#475569] mt-0.5">{activeCase.soap.objective.pulse}</p>
+                        </div>
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569]">SpO2</span>
+                          <p className="font-public text-sm text-[#475569] mt-0.5">{activeCase.soap.objective.spo2}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* A — Assessment (Triage Only) */}
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-manrope font-extrabold text-xs uppercase tracking-wider text-[#0369A1]">
+                          A — Assessment (Triage Only)
+                        </h3>
+                        <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] font-manrope font-bold text-[11px] text-[#0F172A]">
+                          NO CLINICAL DIAGNOSIS GENERATED — Triage classification only
+                        </span>
+                      </div>
+                      <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569]">Triage Priority</span>
+                          <p className="font-public font-semibold text-sm text-[#0F172A] mt-0.5">{activeCase.soap.assessment.priority}</p>
+                        </div>
+                        <div>
+                          <span className="font-manrope font-semibold text-xs text-[#475569]">Red Flags</span>
+                          <p className="font-public text-sm text-[#0F172A] mt-0.5">{activeCase.soap.assessment.redFlags}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* P — Plan */}
+                    <div className="flex flex-col gap-2">
+                      <h3 className="font-manrope font-extrabold text-xs uppercase tracking-wider text-[#005C55]">
+                        P — Plan (Attending Physician)
+                      </h3>
+                      <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-3.5">
+                        <p className="font-public font-semibold text-sm text-[#0F172A]">{activeCase.soap.plan.status}</p>
+                        <p className="font-public text-xs text-[#475569] mt-1">{activeCase.soap.plan.note}</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Right Column (35% -> 4 cols): Audit Feed & Live Patient Voice Inspector */}
+                  <aside className="lg:col-span-4 flex flex-col gap-4">
+                    {/* Box 1: Self-Correction Audit Feed */}
+                    <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <Icon name="history" size={18} className="text-[#B45309]" />
+                          <h2 className="font-manrope font-bold text-sm text-[#0F172A]">
+                            Self-Correction Audit Feed
+                          </h2>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] font-manrope font-bold text-xs tabular-nums">
+                          {activeCase.audits.length} updates recorded
+                        </span>
+                      </div>
+
+                      <ul className="flex flex-col gap-2.5">
+                        {activeCase.audits.map((a, idx) => (
+                          <li key={idx} className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 flex items-start gap-2.5">
+                            <Icon name="clock" size={15} className="text-[#B45309] shrink-0 mt-0.5" />
+                            <div className="text-xs">
+                              <span className="font-mono-code font-medium text-[#78350F] block tabular-nums">{a.time}</span>
+                              <p className="font-public text-[#0F172A] mt-0.5">{a.text}</p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
+                    {/* Box 2: Patient Voice Transcript & Audio Inspector */}
+                    {showTranscript && (
+                      <section className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-4 flex flex-col gap-3">
+                        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+                          <h2 className="font-manrope font-bold text-sm text-[#0F172A]">
+                            Patient Voice Transcript
+                          </h2>
+                          <span className="font-public text-xs text-[#475569]">Hindi + Hinglish</span>
+                        </div>
+
+                        <div className="flex flex-col gap-2.5 max-h-[320px] overflow-y-auto">
+                          {activeCase.transcript.map((t, idx) => (
+                            <div
+                              key={idx}
+                              className={`rounded-xl p-3 border text-xs ${
+                                t.speaker === "Patient"
+                                  ? "bg-[#F0F9FF] border-[#BAE6FD]"
+                                  : "bg-[#F8FAFC] border-[#CBD5E1]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[11px] font-manrope font-bold text-[#475569] mb-1">
+                                <span>{t.speaker}</span>
+                                <span className="font-mono-code tabular-nums">{t.time}</span>
+                              </div>
+                              <p className="font-devanagari font-semibold text-sm text-[#0F172A] leading-snug">{t.hi}</p>
+                              <p className="font-public text-xs text-[#475569] mt-1">{t.en}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </aside>
+                </div>
+              </>
+            )}
+          </main>
+
+          {/* 8. Footer Clinical Disclaimer */}
+          <footer className="bg-[#FFFFFF] border-t border-[#CBD5E1] px-4 lg:px-6 py-3 mt-auto">
+            <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#475569]">
+              <p className="font-public">
+                Intake support only. Strictly non-diagnostic and non-prescriptive. The attending doctor makes all diagnostic, therapeutic, and prescription decisions.
+              </p>
+              <span className="font-mono-code text-[11px] shrink-0">
+                VaniCare OPD Doctor Workstation v1.0 · DPDP Act 2023 Ephemeral Memory Compliant
+              </span>
+            </div>
+          </footer>
+
+          {/* 6. Interactive Clinical Traceability Popover Dialog */}
+          {activePopover && (
+            <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+              <div className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl max-w-md w-full p-5 shadow-xl flex flex-col gap-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-manrope font-extrabold text-xs uppercase tracking-wider text-[#0369A1]">
+                    ORIGINAL VERBATIM SPOKEN PHRASE
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] font-manrope font-bold text-[11px]">
+                    {activePopover.confidence}
+                  </span>
+                </div>
+
+                <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl p-4 flex flex-col gap-1.5">
+                  <p className="font-devanagari font-semibold text-base text-[#0F172A] leading-relaxed">
+                    "{activePopover.verbatimHi}"
+                  </p>
+                  <p className="font-public text-xs text-[#475569]">
+                    "{activePopover.verbatimEn}"
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-[#475569]">
+                  <span className="font-mono-code">{activePopover.timestamp}</span>
+                  <span className="font-manrope font-semibold text-[#0F172A]">Term: {activePopover.term}</span>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePlaySnippet(activePopover.verbatimHi)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0369A1] text-white font-manrope font-semibold text-xs"
+                  >
+                    <Icon name="volume-2" size={15} />
+                    <span>Listen Audio Snippet</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePopover(null)}
+                    className="px-3.5 py-2 rounded-xl bg-[#F1F5F9] text-[#0F172A] font-manrope font-semibold text-xs"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7a. Export JSON Modal */}
+          {showJsonModal && (
+            <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4">
+              <div className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl max-w-2xl w-full p-5 shadow-xl flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <div className="flex items-center gap-2">
+                    <Icon name="file-json" size={20} className="text-[#0369A1]" />
+                    <h3 className="font-manrope font-bold text-base text-[#0F172A]">
+                      ABDM / Pydantic v2 Clinical Intake JSON
+                    </h3>
+                  </div>
+                  <button type="button" onClick={() => setShowJsonModal(false)} aria-label="Close JSON modal" className="text-[#475569] hover:text-[#0F172A]">
+                    <Icon name="x" size={18} />
+                  </button>
+                </div>
+
+                <pre className="bg-[#0F172A] text-[#E2E8F0] rounded-xl p-4 font-mono-code text-xs overflow-auto max-h-[380px]">
+                  {JSON.stringify(fhirPayload, null, 2)}
+                </pre>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyJson}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0369A1] text-white font-manrope font-semibold text-xs"
+                  >
+                    <Icon name={copiedJson ? "check" : "copy"} size={15} />
+                    <span>{copiedJson ? "Copied to Clipboard" : "Copy to Clipboard"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowJsonModal(false)}
+                    className="px-4 py-2 rounded-xl bg-[#F1F5F9] text-[#0F172A] font-manrope font-semibold text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7b. Print / PDF Modal */}
+          {showPrintModal && (
+            <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4">
+              <div className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl max-w-2xl w-full p-6 shadow-xl flex flex-col gap-4">
+                <div className="flex items-start justify-between border-b-2 border-[#0F172A] pb-3">
+                  <div>
+                    <h3 className="font-manrope font-extrabold text-lg text-[#0F172A]">
+                      DISTRICT HOSPITAL JAIPUR — OPD INTAKE SUMMARY
+                    </h3>
+                    <p className="font-public text-xs text-[#475569]">
+                      Attending Physician: Dr. Rajesh Mehta, MD · Reg: MCI-2018-847291 (Delhi Medical Council) · OPD Room #3
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setShowPrintModal(false)} aria-label="Close Print modal" className="text-[#475569] hover:text-[#0F172A]">
+                    <Icon name="x" size={18} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#CBD5E1]">
+                  <div><strong>Patient:</strong> {activeCase.name} ({activeCase.ageSex})</div>
+                  <div><strong>Token:</strong> {activeCase.token}</div>
+                  <div><strong>Mobile:</strong> {activeCase.mobile}</div>
+                  <div><strong>Triage:</strong> {activeCase.triageTitle}</div>
+                </div>
+
+                <div className="flex flex-col gap-2 text-xs text-[#0F172A]">
+                  <p><strong>S (Subjective):</strong> {activeCase.soap.subjective.chiefComplaint.term} for {activeCase.soap.subjective.duration}. {activeCase.soap.subjective.severity}. Meds: {activeCase.soap.subjective.medications}. Allergies: {activeCase.soap.subjective.allergies.label}.</p>
+                  <p><strong>O (Objective - Patient Reported):</strong> Temp {activeCase.soap.objective.temp}; Pulse: {activeCase.soap.objective.pulse}; SpO2: {activeCase.soap.objective.spo2}.</p>
+                  <p><strong>A (Assessment - Triage Only):</strong> {activeCase.soap.assessment.priority}. Red Flags: {activeCase.soap.assessment.redFlags}.</p>
+                  <p><strong>P (Plan):</strong> {activeCase.soap.plan.status}.</p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => window.print && window.print()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#005C55] text-white font-manrope font-semibold text-xs"
+                  >
+                    <Icon name="printer" size={15} />
+                    <span>Print / Save PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPrintModal(false)}
+                    className="px-4 py-2 rounded-xl bg-[#F1F5F9] text-[#0F172A] font-manrope font-semibold text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+
+
+</body></html>

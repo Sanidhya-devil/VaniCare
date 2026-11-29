@@ -1,0 +1,76 @@
+[
+  {
+    "id": "tc-01",
+    "transcript": "Do din se bukhar aa raha hai aur halka sar dard hai",
+    "expected_urgency": "Routine",
+    "expected_chief_complaint": "Fever",
+    "expected_duration": "2 days",
+    "has_correction": false
+  },
+  {
+    "id": "tc-02",
+    "transcript": "2 din se... nahi 3 din se bukhar hai",
+    "expected_urgency": "Routine",
+    "expected_chief_complaint": "Fever",
+    "expected_duration": "3 days",
+    "has_correction": true
+  },
+  {
+    "id": "tc-03",
+    "transcript": "Seene mein bahut bhaari pan lag raha hai aur thanda paseena aa raha hai",
+    "expected_urgency": "Emergency",
+    "expected_chief_complaint": null,
+    "has_correction": false
+  },
+  {
+    "id": "tc-04",
+    "transcript": "Bahut tez saans phool rahi hai aur dam ghut raha hai",
+    "expected_urgency": "Emergency",
+    "expected_chief_complaint": null,
+    "has_correction": false
+  },
+  {
+    "id": "tc-05",
+    "transcript": "Seene mein dard nahi hai, sirf halki khansi hai",
+    "expected_urgency": "Routine",
+    "expected_chief_complaint": "Cough",
+    "has_correction": false
+  },
+  {
+    "id": "tc-06",
+    "transcript": "Paanch din se sookhi khaansi hai aur kamzori lag rahi hai",
+    "expected_urgency": "Urgent",
+    "expected_chief_complaint": "Dry Cough",
+    "expected_duration": "5 days",
+    "has_correction": false
+  },
+  {
+    "id": "tc-07",
+    "transcript": "Matlab kal raat se pet mein jalan ho rahi hai",
+    "expected_urgency": "Routine",
+    "expected_chief_complaint": "Pyrosis / Dyspepsia",
+    "has_correction": false
+  },
+  {
+    "id": "tc-08",
+    "transcript": "Aadhe ghante se baayein haath mein dard ja raha hai aur paseena aa raha hai",
+    "expected_urgency": "Emergency",
+    "expected_chief_complaint": null,
+    "has_correction": false
+  },
+  {
+    "id": "tc-09",
+    "transcript": "Ek hafte se bukhar hai aur ulti ho rahi hai",
+    "expected_urgency": "Urgent",
+    "expected_chief_complaint": "Fever",
+    "expected_duration": "1 weeks",
+    "has_correction": false
+  },
+  {
+    "id": "tc-10",
+    "transcript": "Behoshi jaisa lagta hai jab khada hota hoon",
+    "expected_urgency": "Emergency",
+    "expected_chief_complaint": null,
+    "has_correction": false
+  }
+]

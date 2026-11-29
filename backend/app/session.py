@@ -1,0 +1,173 @@
+"""
+Thread-Safe In-Memory Ephemeral Session Manager.
+Maintains state machine transitions, turn counters, 15-minute TTL purge,
+and instant memory wipe upon consultation handoff (DPDP Act 2023 compliance).
+"""
+
+import time
+import asyncio
+from typing import Dict, Optional, List
+from app.models import SessionData, SessionState, UrgencyLevel, SOAPCard, Correction
+from app.cleaner import process_transcript
+from app.corrections import resolver
+from app.redflags import red_flag_engine
+from app.extractor import extractor
+from app.planner import question_planner
+from app.validator import safety_validator
+
+SESSION_TTL_SECONDS = 900  # 15 minutes
+
+
+class SessionManager:
+    """
+    RAM-only ephemeral session registry with zero disk persistence.
+    """
+
+    def __init__(self):
+        self._sessions: Dict[str, SessionData] = {}
+        self._lock = asyncio.Lock()
+
+    async def create_session(
+        self,
+        session_id: str,
+        patient_name: str = "Ramesh Kumar",
+        patient_token: str = "OPD #104",
+        patient_mobile: str = "+91 98765 43210"
+    ) -> SessionData:
+        """
+        Initializes a fresh ephemeral session in RAM.
+        """
+        async with self._lock:
+            now = time.time()
+            data = SessionData(
+                session_id=session_id,
+                patient_name=patient_name,
+                patient_token=patient_token,
+                patient_mobile=patient_mobile,
+                state=SessionState.GREETING,
+                created_at=now,
+                updated_at=now
+            )
+            self._sessions[session_id] = data
+            return data
+
+    async def get_session(self, session_id: str) -> Optional[SessionData]:
+        """
+        Retrieves active session if still valid within TTL.
+        """
+        async with self._lock:
+            session = self._sessions.get(session_id)
+            if session:
+                # Check TTL
+                if time.time() - session.updated_at > SESSION_TTL_SECONDS:
+                    del self._sessions[session_id]
+                    return None
+            return session
+
+    async def purge_session(self, session_id: str) -> bool:
+        """
+        Explicitly wipes all session state from server memory immediately (DPDP Act).
+        """
+        async with self._lock:
+            if session_id in self._sessions:
+                del self._sessions[session_id]
+                return True
+            return False
+
+    async def process_utterance(self, session_id: str, raw_text: str) -> dict:
+        """
+        Core conversational processing turn:
+        1. Clean fillers & normalize numbers
+        2. Resolve 6-token self-corrections
+        3. Evaluate deterministic red flags
+        4. Extract structured SOAP fields
+        5. Plan next question or read-back confirmation
+        6. Validate safety guardrails
+        """
+        async with self._lock:
+            session = self._sessions.get(session_id)
+            if not session:
+                return {"error": "Session not found"}
+
+            session.turn_count += 1
+            session.updated_at = time.time()
+            session.transcript_raw.append(raw_text)
+
+            # 1. Clean transcript
+            cleaned = process_transcript(raw_text)
+            session.transcript_clean.append(cleaned)
+
+            # 2. Self-Correction Resolver
+            resolved_text, new_corrections = resolver.resolve(cleaned)
+            if new_corrections:
+                session.corrections.extend(new_corrections)
+                # Apply audit tag to duration if corrected
+                for c in new_corrections:
+                    if c.field in ["duration", "number"]:
+                        session.soap.S.duration_audit_tag = f"Corrected: {c.from_val} -> {c.to_val}"
+
+            # 3. Red-Flag Evaluation
+            urgency, rationale, red_flags = red_flag_engine.evaluate(raw_text)
+            escalated_urgency = red_flag_engine.ratchet_urgency(session.soap.A.urgency, urgency)
+            session.soap.A.urgency = escalated_urgency
+            session.soap.A.reason = rationale
+            if red_flags:
+                session.soap.A.red_flags.extend([rf for rf in red_flags if rf not in session.soap.A.red_flags])
+
+            # Emergency Halts Intake Immediately
+            if escalated_urgency == UrgencyLevel.EMERGENCY:
+                session.state = SessionState.EMERGENCY
+                emergency_msg = (
+                    "Aapko abhi doctor ya emergency madad ki zaroorat ho sakti hai. "
+                    "Kripya turant nazdeeki emergency room jayein ya 108 par call karein."
+                )
+                return {
+                    "state": SessionState.EMERGENCY.value,
+                    "urgency": UrgencyLevel.EMERGENCY.value,
+                    "rationale": rationale,
+                    "assistant_text": emergency_msg,
+                    "assistant_hindi": "आपको अभी डॉक्टर या इमरजेंसी मदद की ज़रूरत हो सकती है। कृपया तुरंत 108 पर कॉल करें।",
+                    "soap": session.soap.model_dump(),
+                    "corrections": [c.model_dump() for c in new_corrections]
+                }
+
+            # 4. Structured SOAP Extraction
+            session.soap = extractor.extract(resolved_text, session.soap)
+
+            # 5. Gap Detection & Question Planning
+            next_hinglish, next_hindi = question_planner.plan_next_question(
+                session.soap, session.turn_count
+            )
+
+            if next_hinglish and session.turn_count < 3:
+                session.state = SessionState.ASKING
+                # 6. Safety Validation
+                ok, safe_q = safety_validator.validate_outgoing_message(next_hinglish)
+                return {
+                    "state": SessionState.ASKING.value,
+                    "urgency": session.soap.A.urgency.value,
+                    "rationale": session.soap.A.reason,
+                    "assistant_text": safe_q,
+                    "assistant_hindi": next_hindi,
+                    "soap": session.soap.model_dump(),
+                    "corrections": [c.model_dump() for c in new_corrections]
+                }
+            else:
+                # Read-Back Confirmation Step
+                session.state = SessionState.CONFIRMING
+                cc = session.soap.S.chief_complaint.clinical if session.soap.S.chief_complaint else "bukhar"
+                dur = session.soap.S.duration or "kuch din"
+                readback_hi = f"Maine ye samjha: {dur} se {cc} hai. Sahi hai?"
+                return {
+                    "state": SessionState.CONFIRMING.value,
+                    "urgency": session.soap.A.urgency.value,
+                    "rationale": session.soap.A.reason,
+                    "assistant_text": readback_hi,
+                    "assistant_hindi": readback_hi,
+                    "is_readback": True,
+                    "soap": session.soap.model_dump(),
+                    "corrections": [c.model_dump() for c in new_corrections]
+                }
+
+
+session_manager = SessionManager()
