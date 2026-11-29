@@ -833,7 +833,12 @@ export function SessionProvider({ children }) {
       replyHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
       replyEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
     }
-    // 3. User explicitly says NO FEVER, ONLY HEADACHE (or denies fever and reports headache)
+    // 3. Conversational Greeting without symptoms (e.g., "Hello", "Namaste", "हैलो")
+    else if (hasAny(["हैलो", "हेलो", "नमस्ते", "नमस्कार", "प्रणाम", "सुप्रभात", "आदाब", "राम राम", "hello", "hi", "hey", "namaste", "namaskar", "pranam", "good morning"]) && !hasHeadache && !hasFever && !hasCough && !hasVomit && !hasAbdominal && !hasDizziness) {
+      replyHi = "नमस्ते! बताइए, आज आपको क्या परेशानी या बीमारी महसूस हो रही है? आराम से बोलिए।";
+      replyEn = "Namaste! Batayein, aaj aapko kya pareshani ya takleef mehsoos ho rahi hai? Aaram se boliye.";
+    }
+    // 4. User explicitly says NO FEVER, ONLY HEADACHE (or denies fever and reports headache)
     else if (feverNegated && hasHeadache) {
       detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
       replyHi = "जी, मैंने बुखार हटाकर सर दर्द दर्ज कर लिया है। सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है?";
@@ -888,8 +893,15 @@ export function SessionProvider({ children }) {
     }
     // 10. General Responsive Follow-Up
     else {
-      replyHi = "जी, आपकी बात नोट कर ली गई है। क्या इसके अलावा कोई और तकलीफ़ है?";
-      replyEn = "Ji, aapki baat note kar li gayi hai. Kya iske alawa koi aur takleef hai?";
+      const activeObj = cases.find((c) => c.id === caseId);
+      const existingCc = activeObj?.soap?.subjective?.chiefComplaint?.term;
+      if (!existingCc && !detectedComplaint) {
+        replyHi = "कृपया अपनी तकलीफ़ बोलकर बताएं, जैसे बुखार, सर दर्द, खांसी, उल्टी या पेट दर्द।";
+        replyEn = "Kripya apni takleef bolkar batayein, jaise bukhar, sar dard, khaansi, ulti ya pet dard.";
+      } else {
+        replyHi = "जी, आपकी बात नोट कर ली गई है। क्या इसके अलावा कोई और तकलीफ़ है?";
+        replyEn = "Ji, aapki baat note kar li gayi hai. Kya iske alawa koi aur takleef hai?";
+      }
     }
 
     // Update SOAP card in state

@@ -6,6 +6,7 @@ and instant memory wipe upon consultation handoff (DPDP Act 2023 compliance).
 
 import time
 import asyncio
+import re
 from typing import Dict, Optional, List
 from app.models import SessionData, SessionState, UrgencyLevel, SOAPCard, Correction
 from app.cleaner import process_transcript
@@ -240,6 +241,33 @@ class SessionManager:
 
             # 4. Structured SOAP Extraction
             session.soap = extractor.extract(resolved_text, session.soap)
+
+            # Conversational Greeting Interceptor:
+            # If user just greeted ("hello", "हैलो", "namaste", etc.) and no chief complaint has been reported yet
+            greeting_patterns = [
+                r"\b(?:hello|hi|hey|namaste|namaskar|pranam|kya\s*haal|good\s*morning|good\s*afternoon)\b",
+                r"(?:हैलो|हेलो|नमस्ते|नमस्कार|प्रणाम|राम\s*राम|जय\s*श्री\s*राम|सुप्रभात|आदाब)"
+            ]
+            is_pure_greeting = any(re.search(p, lower_raw) for p in greeting_patterns)
+
+            if is_pure_greeting and not session.soap.S.chief_complaint:
+                session.turn_count = max(0, session.turn_count - 1)  # Retain clinical gap-fill turn budget
+                session.state = SessionState.ASKING
+                greet_hi = "नमस्ते! बताइए, आज आपको क्या तकलीफ़ या परेशानी हो रही है? आराम से बोलिए।"
+                greet_hinglish = "Namaste! Batayein, aaj aapko kya takleef ya pareshani ho rahi hai? Aaram se boliye."
+                readback_summary = generate_readback_summary(session.soap, session.patient_name)
+                res = {
+                    "state": SessionState.ASKING.value,
+                    "urgency": session.soap.A.urgency.value,
+                    "rationale": session.soap.A.reason,
+                    "assistant_text": greet_hinglish,
+                    "assistant_hindi": greet_hi,
+                    "read_back_text": readback_summary,
+                    "soap": session.soap.model_dump(),
+                    "corrections": [c.model_dump() for c in new_corrections]
+                }
+                await self._persist_turn_db(session_id, res, session.soap)
+                return res
 
             # 5. Gap Detection & Question Planning
             next_hinglish, next_hindi = question_planner.plan_next_question(

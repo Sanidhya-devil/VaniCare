@@ -11,8 +11,12 @@ from typing import Optional, List, Tuple
 from app.models import SOAPCard
 
 # Prioritized sequence of mandatory fields for intake completeness
-# FR-7: duration -> severity -> medications/allergies -> symptoms
+# FR-7: chief_complaint -> duration -> severity -> medications/allergies -> symptoms
 FOLLOW_UP_TEMPLATES = {
+    "chief_complaint": (
+        "Aapko kya takleef ya pareshani ho rahi hai? Kripya khul kar batayein.",
+        "आपको क्या तकलीफ़ या परेशानी हो रही है? कृपया खुलकर बताइए।"
+    ),
     "duration": (
         "Ye takleef kitne din ya ghanton se ho rahi hai?",
         "यह तकलीफ़ कितने दिन या घंटों से हो रही है?"
@@ -30,8 +34,8 @@ FOLLOW_UP_TEMPLATES = {
         "क्या आपको किसी दवा से कोई एलर्जी है?"
     ),
     "associated": (
-        "Kya bukhar ke alawa koi aur takleef bhi hai?",
-        "क्या बुखार के अलावा कोई और तकलीफ़ भी है?"
+        "Kya iske alawa koi aur takleef bhi hai?",
+        "क्या इसके अलावा कोई और तकलीफ़ भी है?"
     ),
 }
 
@@ -97,15 +101,20 @@ class QuestionPlanner:
     def find_missing_field(self, soap: SOAPCard) -> Optional[str]:
         """
         Returns the highest-priority missing mandatory field name, or None if complete.
+        Clinical priority: chief_complaint -> duration -> severity -> medications -> allergies
         """
         subj = soap.S
 
+        # 0. Chief complaint check (Must be identified before inquiring about duration)
+        if not subj.chief_complaint or not subj.chief_complaint.clinical or subj.chief_complaint.clinical.strip().lower() in ["pending", "none", "—", ""]:
+            return "chief_complaint"
+
         # 1. Duration check
-        if not subj.duration or subj.duration.strip().lower() in ["pending", "none", "—"]:
+        if not subj.duration or subj.duration.strip().lower() in ["pending", "none", "—", ""]:
             return "duration"
 
         # 2. Severity check
-        if not subj.severity or subj.severity.strip().lower() in ["pending", "none", "—"]:
+        if not subj.severity or subj.severity.strip().lower() in ["pending", "none", "—", ""]:
             return "severity"
 
         # 3. Medications check
@@ -126,7 +135,20 @@ class QuestionPlanner:
         if not client:
             return None
 
-        prompt = f"""
+        if missing_field == "chief_complaint":
+            prompt = """
+You are Vani, a caring clinical intake assistant in an Indian hospital OPD.
+The patient hasn't specified their primary illness or symptoms yet (or they just greeted).
+Please ask them warmly and politely what symptoms or health trouble they are experiencing today.
+
+Rules:
+1. Provide a short, polite, colloquial clarifying question in BOTH Hinglish and Hindi.
+2. Max 15 words per sentence.
+3. No medical advice, no diagnosing, no prescribing.
+4. Output strict JSON: {"hinglish": "...", "hindi": "..."}
+"""
+        else:
+            prompt = f"""
 You are Vani, a caring clinical intake assistant in an Indian hospital OPD.
 The patient reported: "{cc_term}".
 We now need to ask them about their: "{missing_field}".

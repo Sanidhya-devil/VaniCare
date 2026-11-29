@@ -67,3 +67,29 @@ def test_headache_and_fever_negation():
         await session_manager.purge_session(sess_id)
 
     asyncio.run(run())
+
+
+def test_greeting_does_not_ask_duration_or_fever():
+    """Verifies that saying 'hello' or 'हैलो' warmly greets and asks for symptoms, not duration or fever."""
+    async def run():
+        sess_id = "test-session-greeting"
+        await session_manager.create_session(sess_id, patient_name="Ramesh")
+
+        # Turn 1: Patient says "हैलो" (just hello)
+        turn1 = await session_manager.process_utterance(sess_id, "हैलो")
+        # Must not ask for duration when no symptom was mentioned!
+        assert "कितने दिन" not in turn1["assistant_hindi"]
+        assert "तकलीफ़ कितने दिन" not in turn1.get("assistant_text", "")
+        # Must warmly ask what problem/symptom they are experiencing
+        assert "तकलीफ़" in turn1["assistant_hindi"] or "परेशानी" in turn1["assistant_hindi"]
+        assert "Namaste" in turn1.get("assistant_text", "") or "नमस्ते" in turn1["assistant_hindi"]
+        assert turn1["soap"]["S"]["chief_complaint"] is None
+
+        # Turn 2: Patient now states their actual complaint "सर दर्द है"
+        turn2 = await session_manager.process_utterance(sess_id, "सर दर्द है")
+        assert turn2["soap"]["S"]["chief_complaint"] is not None
+        assert "Headache" in turn2["soap"]["S"]["chief_complaint"]["clinical"]
+
+        await session_manager.purge_session(sess_id)
+
+    asyncio.run(run())
