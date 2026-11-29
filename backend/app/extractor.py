@@ -171,18 +171,36 @@ Strict safety rules:
         soap = current_soap or SOAPCard()
         lower_text = text.lower()
 
-        # 1. Chief Complaint & Associated Symptoms
+        # 1. Chief Complaint & Associated Symptoms (with negation awareness)
+        negated_terms = symptom_mapper.scan_negated_symptoms(text)
         extracted_terms = symptom_mapper.scan_symptoms(text)
+
+        # Handle explicit symptom denial / negation (e.g. "I have no fever", "bukhar nahi hai")
+        if negated_terms:
+            for neg_term in negated_terms:
+                soap.S.associated_symptoms = [
+                    s for s in soap.S.associated_symptoms if s.clinical.lower() != neg_term.clinical.lower()
+                ]
+                if soap.S.chief_complaint and soap.S.chief_complaint.clinical.lower() == neg_term.clinical.lower():
+                    soap.S.chief_complaint = None
+
+        # Check if patient states an exclusive symptom (e.g. "only headache", "sirf sar dard")
+        is_exclusive = bool(re.search(r"\b(?:only|just|sirf|keval|सिर्फ|केवल)\b", lower_text))
+
         if extracted_terms:
-            if not soap.S.chief_complaint:
+            if not soap.S.chief_complaint or is_exclusive:
                 soap.S.chief_complaint = extracted_terms[0]
                 if len(extracted_terms) > 1:
-                    soap.S.associated_symptoms.extend(extracted_terms[1:])
+                    for term in extracted_terms[1:]:
+                        if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
+                            soap.S.associated_symptoms.append(term)
             else:
                 for term in extracted_terms:
-                    if term.clinical != soap.S.chief_complaint.clinical:
-                        if not any(s.clinical == term.clinical for s in soap.S.associated_symptoms):
+                    if term.clinical.lower() != soap.S.chief_complaint.clinical.lower():
+                        if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
                             soap.S.associated_symptoms.append(term)
+        elif not soap.S.chief_complaint and soap.S.associated_symptoms:
+            soap.S.chief_complaint = soap.S.associated_symptoms.pop(0)
 
         # 2. Duration Extraction (Supports Devanagari and Latin)
         devanagari_nums = {

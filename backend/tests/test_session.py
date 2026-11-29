@@ -46,3 +46,24 @@ def test_session_lifecycle():
         assert gone is None
 
     asyncio.run(run_lifecycle())
+
+
+def test_headache_and_fever_negation():
+    """Verifies that English 'I have a headache' extracts Headache, and 'no fever' overrides fever."""
+    async def run():
+        sess_id = "test-session-headache-neg"
+        await session_manager.create_session(sess_id, patient_name="Deepak")
+
+        # Turn 1: I have a headache
+        turn1 = await session_manager.process_utterance(sess_id, "I have a headache")
+        assert turn1["soap"]["S"]["chief_complaint"]["clinical"] == "Headache"
+        assert "सर दर्द" in turn1["assistant_hindi"]
+
+        # Turn 2: Denying fever and asserting headache
+        turn2 = await session_manager.process_utterance(sess_id, "I have no fever. I have only a headache.")
+        assert turn2["soap"]["S"]["chief_complaint"]["clinical"] == "Headache"
+        assert not any("fever" in s.get("clinical", "").lower() for s in turn2["soap"]["S"]["associated_symptoms"])
+
+        await session_manager.purge_session(sess_id)
+
+    asyncio.run(run())

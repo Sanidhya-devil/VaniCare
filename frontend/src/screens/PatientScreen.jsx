@@ -46,6 +46,7 @@ export default function PatientScreen({ onLogout }) {
     wsConnected,
     calledPatient,
     clearCalledPatient,
+    startNewPatientSession,
     processPatientUtterance,
     handleReadBackConfirmation,
     handleSymptomTileSelection
@@ -262,6 +263,16 @@ export default function PatientScreen({ onLogout }) {
                 {wsConnected ? 'AI Live' : 'AI Offline'}
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => startNewPatientSession()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 text-label-sm font-semibold transition-colors"
+              title="Start a fresh patient intake session"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>नई पर्ची (New Intake)</span>
+            </button>
 
             <button
               type="button"

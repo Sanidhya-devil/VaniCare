@@ -127,5 +127,145 @@
     "hindi": "दस्त",
     "ambiguous": false,
     "category": "gastro"
+  },
+  "headache": {
+    "clinical": "Headache",
+    "hindi": "सर दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "head pain": {
+    "clinical": "Headache",
+    "hindi": "सर दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "fever": {
+    "clinical": "Fever",
+    "hindi": "बुखार",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "pyrexia": {
+    "clinical": "Fever",
+    "hindi": "बुखार",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "high fever": {
+    "clinical": "High-Grade Pyrexia",
+    "hindi": "तेज बुखार",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "cough": {
+    "clinical": "Cough",
+    "hindi": "खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "dry cough": {
+    "clinical": "Dry Cough",
+    "hindi": "सूखी खांसी",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "vomiting": {
+    "clinical": "Vomiting",
+    "hindi": "उल्टी",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "vomit": {
+    "clinical": "Vomiting",
+    "hindi": "उल्टी",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "nausea": {
+    "clinical": "Nausea",
+    "hindi": "जी मिचलाना",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "dizziness": {
+    "clinical": "Dizziness / Presyncope",
+    "hindi": "चक्कर आना",
+    "ambiguous": true,
+    "clarification_question": "Chakkar aisa lagta hai ki kamra ghoom raha hai, ya behosh hone jaisa?",
+    "category": "neuro"
+  },
+  "giddiness": {
+    "clinical": "Dizziness / Presyncope",
+    "hindi": "चक्कर",
+    "ambiguous": true,
+    "clarification_question": "Chakkar aisa lagta hai ki kamra ghoom raha hai, ya behosh hone jaisa?",
+    "category": "neuro"
+  },
+  "weakness": {
+    "clinical": "Generalized Weakness / Fatigue",
+    "hindi": "कमजोरी",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "stomach pain": {
+    "clinical": "Abdominal Pain",
+    "hindi": "पेट दर्द",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "abdominal pain": {
+    "clinical": "Abdominal Pain",
+    "hindi": "पेट दर्द",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "chest tightness": {
+    "clinical": "Chest Pain",
+    "hindi": "सीने में जकड़न",
+    "ambiguous": false,
+    "category": "cardiac"
+  },
+  "breathlessness": {
+    "clinical": "Dyspnea / Exertional Breathlessness",
+    "hindi": "सांस फूलना",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "shortness of breath": {
+    "clinical": "Dyspnea / Exertional Breathlessness",
+    "hindi": "सांस फूलना",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "body pain": {
+    "clinical": "Generalized Body Ache / Myalgia",
+    "hindi": "बदन दर्द",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "body ache": {
+    "clinical": "Generalized Body Ache / Myalgia",
+    "hindi": "बदन दर्द",
+    "ambiguous": false,
+    "category": "constitutional"
+  },
+  "cold": {
+    "clinical": "Common Cold / Rhinorrhea",
+    "hindi": "सर्दी जुकाम",
+    "ambiguous": false,
+    "category": "respiratory"
+  },
+  "diarrhea": {
+    "clinical": "Diarrhea",
+    "hindi": "दस्त",
+    "ambiguous": false,
+    "category": "gastro"
+  },
+  "loose motion": {
+    "clinical": "Diarrhea",
+    "hindi": "दस्त",
+    "ambiguous": false,
+    "category": "gastro"
   }
 }

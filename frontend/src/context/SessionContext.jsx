@@ -562,6 +562,67 @@ export function SessionProvider({ children }) {
     setCalledPatient(null);
   }, []);
 
+  /**
+   * Initializes a completely fresh patient voice intake session
+   */
+  const startNewPatientSession = useCallback((patientInfo = {}) => {
+    const newId = `OPD-${Math.floor(105 + Math.random() * 890)}`;
+    const newCase = {
+      id: newId,
+      token: patientInfo.token || `#${newId.replace('OPD-', '')}`,
+      name: patientInfo.name || "नया मरीज़ (Patient)",
+      ageSex: patientInfo.ageSex || "30M",
+      mobile: patientInfo.mobile || "+91 98765 00000",
+      assignedDoctor: "Dr. Rajesh Mehta",
+      assignedRoom: "OPD Room #3",
+      triage: "routine",
+      intakeStatus: "IN_PROGRESS",
+      queueBadge: "Routine Queue",
+      triageTitle: "ROUTINE / गैर-आपातकालीन",
+      triageRationale: "New patient voice intake session in progress.",
+      readBackText: "कृपया अपनी तकलीफ़ बोलकर बताएं।",
+      messages: [
+        {
+          id: "m-welcome",
+          sender: "ai",
+          hi: "नमस्ते! मैं वाणी हूँ। आज आपको क्या परेशानी या तकलीफ़ है? आराम से बोलिए।",
+          en: "Namaste! Main Vani hoon. Aaj aapko kya pareshani ya takleef hai? Aaram se boliye."
+        }
+      ],
+      soap: {
+        subjective: {
+          chiefComplaint: null,
+          duration: "pending",
+          severity: "pending",
+          associatedSymptoms: [],
+          medications: null,
+          allergies: null
+        },
+        objective: {
+          vitals: ["Temp: Not recorded", "BP: Not measured", "Pulse: Not measured"],
+          disclaimer: "No clinical exam performed"
+        },
+        assessment: {
+          triageLevel: "Routine Queue",
+          redFlags: "None reported yet"
+        },
+        plan: "Pending doctor evaluation"
+      },
+      auditFeed: []
+    };
+
+    setCases((prev) => [newCase, ...prev.filter((c) => c.id !== newId)]);
+    setActiveCaseId(newId);
+    setReadBackStatus("pending");
+    setSelectedTiles([]);
+    syncChannel?.postMessage({
+      type: "SELECT_CASE",
+      payload: { id: newId }
+    });
+    speechService.speak("नमस्ते! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।", "hi-IN");
+    return newCase;
+  }, [syncChannel]);
+
   // Connect to FastAPI WebSocket for the active case
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -723,6 +784,26 @@ export function SessionProvider({ children }) {
     // Helper: checks if text contains any of the search words (Devanagari or English)
     const hasAny = (keywords) => keywords.some((k) => lower.includes(k) || raw.includes(k));
 
+    // Negation detection helper for symptoms (e.g. "no fever", "bukhar nahi", "not fever")
+    const isNegated = (symKeys) => {
+      return symKeys.some((k) => {
+        const patterns = [
+          new RegExp(`(?:no|without|not|don'?t\\s+have|never\\s+had)\\s+${k}`, 'i'),
+          new RegExp(`${k}\\s+(?:nah?i|नहीं|is\\s+not|not\\s+present)`, 'i'),
+          new RegExp(`(?:koi|kisi|कोई)\\s+${k}\\s+(?:nah?i|नहीं)`, 'i')
+        ];
+        return patterns.some((p) => p.test(lower) || p.test(raw));
+      });
+    };
+
+    const feverNegated = isNegated(["fever", "bukhar", "बुखार", "pyrexia"]);
+    const hasHeadache = hasAny(["सर दर्द", "सिर दर्द", "माथा", "sar dard", "headache", "head pain"]);
+    const hasFever = !feverNegated && hasAny(["बुखार", "ताप", "गरम", "थर्मामीटर", "bukhar", "fever", "pyrexia"]);
+    const hasCough = hasAny(["खांसी", "खाँसी", "कफ", "बलगम", "khansi", "khaansi", "cough"]);
+    const hasVomit = hasAny(["उल्टी", "उलटी", "जी मिचलाना", "वॉमिट", "कै", "ulti", "vomit", "nausea"]);
+    const hasAbdominal = hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"]);
+    const hasDizziness = hasAny(["चक्कर", "कमजोरी", "कमज़ोरी", "थकान", "घबराहट", "chakkar", "kamzori", "fatigue", "dizziness"]);
+
     // 1. Emergency Red-Flag Detection (Cardiac, Respiratory, Neuro, Bleeding)
     if (hasAny(["सीने में दर्द", "छाती में दर्द", "दिल में दर्द", "जकड़न", "seene mein", "chest pain", "angina"])) {
       isEmergency = true;
@@ -749,43 +830,54 @@ export function SessionProvider({ children }) {
       replyHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
       replyEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
     }
-    // 3. Vomiting / Nausea (उल्टी)
-    else if (hasAny(["उल्टी", "उलटी", "जी मिचलाना", "वॉमिट", "कै", "ulti", "vomit", "nausea"])) {
-      detectedComplaint = { term: "Vomiting / Nausea", hinglish: "ulti aana", verbatimHi: raw };
-      replyHi = "उल्टी कितनी बार हुई है, और क्या पेट में दर्द या चक्कर भी आ रहे हैं?";
-      replyEn = "Ulti kitni baar hui hai, aur kya pet mein dard ya chakkar bhi aa rahe hain?";
+    // 3. User explicitly says NO FEVER, ONLY HEADACHE (or denies fever and reports headache)
+    else if (feverNegated && hasHeadache) {
+      detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
+      replyHi = "जी, मैंने बुखार हटाकर सर दर्द दर्ज कर लिया है। सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है?";
+      replyEn = "Ji, maine bukhar hatakar sar dard note kar liya hai. Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?";
     }
-    // 4. Fever / Pyrexia (बुखार)
-    else if (hasAny(["बुखार", "ताप", "गरम", "थर्मामीटर", "bukhar", "fever", "pyrexia"])) {
-      detectedComplaint = { term: "Fever / Pyrexia", hinglish: "bukhar", verbatimHi: raw };
-      replyHi = "बुखार कितने दिन से है, और क्या ठंड या कंपकंपी भी छूट रही है?";
-      replyEn = "Bukhar kitne din se hai, aur kya thand ya kampkampi bhi chhoot rahi hai?";
-    }
-    // 5. Cough / Respiratory (खांसी)
-    else if (hasAny(["खांसी", "खाँसी", "कफ", "बलगम", "khansi", "khaansi", "cough"])) {
-      detectedComplaint = { term: "Cough / Bronchial Symptoms", hinglish: "khaansi", verbatimHi: raw };
-      replyHi = "खांसी सूखी है या बलगम आ रहा है? यह कितने दिन से हो रही है?";
-      replyEn = "Khaansi sookhi hai ya balgam aa raha hai? Yeh kitne din se ho rahi hai?";
-    }
-    // 6. Headache (सर दर्द)
-    else if (hasAny(["सर दर्द", "सिर दर्द", "माथा", "sar dard", "headache"])) {
+    // 4. Headache (सर दर्द / Head pain)
+    else if (hasHeadache) {
       detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
       replyHi = "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?";
       replyEn = "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?";
     }
-    // 7. Abdominal Pain (पेट दर्द)
-    else if (hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"])) {
+    // 5. User negates fever without specifying other symptom yet
+    else if (feverNegated) {
+      replyHi = "जी, बुखार नहीं है। कृपया बताइए आपको क्या तकलीफ़ हो रही है? जैसे सर दर्द, खांसी, या उल्टी?";
+      replyEn = "Ji, bukhar nahi hai. Kripya batayein aapko kya takleef ho rahi hai?";
+    }
+    // 6. Fever / Pyrexia (बुखार - only if NOT negated)
+    else if (hasFever) {
+      detectedComplaint = { term: "Fever / Pyrexia", hinglish: "bukhar", verbatimHi: raw };
+      replyHi = "बुखार कितने दिन से है, और क्या ठंड या कंपकंपी भी छूट रही है?";
+      replyEn = "Bukhar kitne din se hai, aur kya thand ya kampkampi bhi chhoot rahi hai?";
+    }
+    // 7. Vomiting / Nausea (उल्टी)
+    else if (hasVomit) {
+      detectedComplaint = { term: "Vomiting / Nausea", hinglish: "ulti aana", verbatimHi: raw };
+      replyHi = "उल्टी कितनी बार हुई है, और क्या पेट में दर्द या चक्कर भी आ रहे हैं?";
+      replyEn = "Ulti kitni baar hui hai, aur kya pet mein dard ya chakkar bhi aa rahe hain?";
+    }
+    // 8. Cough / Respiratory (खांसी)
+    else if (hasCough) {
+      detectedComplaint = { term: "Cough / Bronchial Symptoms", hinglish: "khaansi", verbatimHi: raw };
+      replyHi = "खांसी सूखी है या बलगम आ रहा है? यह कितने दिन से हो रही है?";
+      replyEn = "Khaansi sookhi hai ya balgam aa raha hai? Yeh kitne din se ho rahi hai?";
+    }
+    // 9. Abdominal Pain (पेट दर्द)
+    else if (hasAbdominal) {
       detectedComplaint = { term: "Abdominal Pain", hinglish: "pet dard", verbatimHi: raw };
       replyHi = "पेट में दर्द किस जगह है, और क्या उल्टी या दस्त भी हो रहे हैं?";
       replyEn = "Pet mein dard kis jagah hai, aur kya ulti ya dast bhi ho rahe hain?";
     }
-    // 8. Dizziness & Generalized Weakness (चक्कर / कमजोरी)
-    else if (hasAny(["चक्कर", "कमजोरी", "कमज़ोरी", "थकान", "घबराहट", "chakkar", "kamzori", "fatigue", "dizziness"])) {
+    // 10. Dizziness & Generalized Weakness (चक्कर / कमजोरी)
+    else if (hasDizziness) {
       detectedComplaint = { term: "Dizziness / Generalized Weakness", hinglish: "chakkar aana", verbatimHi: raw };
       replyHi = "चक्कर कब से आ रहे हैं? क्या खड़े होने पर अंधेरा छाता है या घबराहट होती है?";
       replyEn = "Chakkar kab se aa rahe hain? Kya khade hone par andhera chaata hai ya ghabrahat hoti hai?";
     }
-    // 9. Duration Detection
+    // 11. Duration Detection
     else if (hasAny(["दिन", "घंटे", "घण्टे", "हफ्ते", "महीने", "din", "days", "ghante", "hours", "hafte", "weeks"])) {
       detectedDuration = raw;
       replyHi = "तकलीफ़ हल्की है या बहुत तेज है? क्या आपने इसके लिए कोई दवा ली है?";
@@ -802,6 +894,17 @@ export function SessionProvider({ children }) {
       prev.map((c) => {
         if (c.id !== caseId) return c;
         const updatedSoap = { ...c.soap };
+
+        // If fever was explicitly negated, remove any pre-existing fever from SOAP
+        if (feverNegated) {
+          const currentCc = updatedSoap.subjective?.chiefComplaint?.term || "";
+          if (currentCc.toLowerCase().includes("fever") || currentCc.toLowerCase().includes("bukhar") || currentCc.toLowerCase().includes("pyrexia")) {
+            updatedSoap.subjective = {
+              ...updatedSoap.subjective,
+              chiefComplaint: null
+            };
+          }
+        }
 
         if (detectedComplaint) {
           updatedSoap.subjective = {
@@ -967,6 +1070,7 @@ export function SessionProvider({ children }) {
         savePrescription,
         completeConsultation,
         callPatient,
+        startNewPatientSession,
         processPatientUtterance,
         handleReadBackConfirmation,
         handleSymptomTileSelection
