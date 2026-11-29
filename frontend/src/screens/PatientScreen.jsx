@@ -159,7 +159,7 @@ export default function PatientScreen({ onLogout }) {
         } else if (voiceState === 'speaking') {
           ctx.fillStyle = '#047857';
         } else {
-          ctx.fillStyle = '#D4E7DC';
+          ctx.fillStyle = '#CBD5E1';
         }
 
         ctx.beginPath();
@@ -276,8 +276,8 @@ export default function PatientScreen({ onLogout }) {
 
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
-      {/* 1. Top Personalized Patient Navigation Bar */}
-      <header className="bg-surface-container-lowest border-b-2 border-primary/20 px-gutter-md md:px-gutter-xl py-3 shadow-2xs">
+      {/* 1. Top Personalized Patient Navigation Bar (Slate Charcoal + White + Emerald) */}
+      <header className="bg-slate-900 text-white border-b border-slate-800 px-gutter-md md:px-gutter-xl py-3 shadow-md">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-gutter-md flex-wrap">
           {/* Brand + Active Patient Badge */}
           <div className="flex items-center gap-gutter-md">
@@ -286,23 +286,23 @@ export default function PatientScreen({ onLogout }) {
                 V
               </div>
               <div>
-                <span className="font-headline text-title-md font-bold text-on-surface block leading-tight">
+                <span className="font-headline text-title-md font-bold text-white block leading-tight">
                   VaniCare
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                   Patient Kiosk
                 </span>
               </div>
             </div>
 
-            <div className="hidden sm:block h-7 w-px bg-outline-variant" />
+            <div className="hidden sm:block h-7 w-px bg-slate-700" />
 
-            <div className="flex items-center gap-2 bg-surface-container-low px-3 py-1 rounded-full border border-outline-variant">
-              <User className="w-3.5 h-3.5 text-primary" />
-              <span className="font-label text-label-md font-bold text-on-surface">
+            <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-full border border-slate-700 text-white">
+              <User className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="font-label text-label-md font-bold text-white">
                 {patientName}
               </span>
-              <span className="font-mono text-label-sm px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-semibold">
+              <span className="font-mono text-label-sm px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
                 {patientToken}
               </span>
             </div>
@@ -310,17 +310,17 @@ export default function PatientScreen({ onLogout }) {
 
           {/* Assigned Doctor + AI Status + Language & Logout */}
           <div className="flex items-center gap-gutter-sm">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-on-surface-variant">
-              <span className="w-2 h-2 rounded-full bg-listening-emerald" />
-              <span>Assigned: <strong className="text-on-surface">{assignedDoctor}</strong> ({assignedRoom})</span>
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm text-slate-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Assigned: <strong className="text-white">{assignedDoctor}</strong> ({assignedRoom})</span>
             </div>
 
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm font-semibold"
               title={wsConnected ? 'Backend AI WebSocket is connected' : 'Running on built-in offline clinical engine'}
             >
-              <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-listening-emerald animate-pulse' : 'bg-primary'}`} />
-              <span className="text-on-surface-variant text-[11px]">
+              <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+              <span className="text-slate-300 text-[11px]">
                 {wsConnected ? 'AI Live' : 'AI Offline'}
               </span>
             </div>
@@ -328,7 +328,7 @@ export default function PatientScreen({ onLogout }) {
             <button
               type="button"
               onClick={() => startNewPatientSession({ name: patientName, mobile: patientMobile })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 text-label-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-emerald-700 text-white text-label-sm font-semibold transition-colors shadow-xs"
               title="Start a fresh patient intake session"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -338,9 +338,9 @@ export default function PatientScreen({ onLogout }) {
             <button
               type="button"
               onClick={() => setLangPref((p) => (p === 'hi' ? 'hinglish' : 'hi'))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant hover:border-primary/50 text-label-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:border-emerald-500/50 text-slate-200 text-label-sm font-semibold transition-colors"
             >
-              <Globe className="w-3.5 h-3.5 text-primary" />
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
               <span>{langPref === 'hi' ? 'हिंदी' : 'Hinglish'}</span>
             </button>
 
@@ -350,7 +350,7 @@ export default function PatientScreen({ onLogout }) {
                 logout();
                 if (onLogout) onLogout();
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant text-label-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:bg-red-950/40 hover:border-red-500/40 text-slate-300 hover:text-red-400 text-label-sm font-semibold transition-colors"
               title="End Patient Session"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -736,8 +736,8 @@ export default function PatientScreen({ onLogout }) {
         </div>
       </main>
 
-      {/* 7. Safety Footer & Status Disclaimer */}
-      <footer className="bg-surface-container-lowest border-t border-outline-variant px-gutter-md py-3 text-center text-on-surface-variant text-body-sm">
+      {/* 7. Safety Footer & Status Disclaimer (Slate Charcoal Framing) */}
+      <footer className="bg-slate-900 border-t border-slate-800 px-gutter-md py-3 text-center text-slate-300 text-body-sm shadow-xs">
         <p className="font-devanagari leading-relaxed">
           वाणीकेयर केवल आपकी बात डॉक्टर तक पहुँचाने में मदद करता है। सभी चिकित्सीय जांच और दवा का निर्णय डॉक्टर साहब लेंगे।
         </p>

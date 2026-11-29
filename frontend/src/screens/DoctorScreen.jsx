@@ -303,44 +303,44 @@ export default function DoctorScreen({ onLogout }) {
 
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
-      {/* 1. Top Clinical Navigation & Physician Identity Bar */}
-      <header className="bg-surface-container-lowest border-b border-outline-variant px-gutter-md md:px-gutter-xl py-3 shadow-2xs">
+      {/* 1. Top Clinical Navigation & Physician Identity Bar (Slate Charcoal + Pure White + Emerald) */}
+      <header className="bg-slate-900 text-white border-b border-slate-800 px-gutter-md md:px-gutter-xl py-3 shadow-md">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-gutter-md flex-wrap">
           <div className="flex items-center gap-gutter-md">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs">
                 <Stethoscope className="w-5 h-5" />
               </div>
               <div>
-                <span className="font-headline text-title-md font-bold text-on-surface block leading-tight">
+                <span className="font-headline text-title-md font-bold text-white block leading-tight">
                   VaniCare OPD
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                   Clinician Workstation
                 </span>
               </div>
             </div>
 
-            <div className="hidden lg:block h-7 w-px bg-outline-variant" />
+            <div className="hidden lg:block h-7 w-px bg-slate-700" />
 
             {/* Doctor Profile & NMC Badge */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-headline text-title-md font-bold text-on-surface">
+              <span className="font-headline text-title-md font-bold text-white">
                 {doctorName}
               </span>
-              <span className="font-mono text-label-xs px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">
+              <span className="font-mono text-label-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-slate-700 font-semibold">
                 NMC: {doctorReg}
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-routine bg-routine-container px-2 py-0.5 rounded-full">
-                <ShieldCheck className="w-3 h-3" />
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                <ShieldCheck className="w-3 h-3 text-emerald-400" />
                 Verified Doctor
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-gutter-sm">
-            <div className="hidden md:flex items-center gap-2 text-label-sm text-on-surface-variant font-medium bg-surface-container-low px-3 py-1.5 rounded-full border border-outline-variant">
-              <Clock className="w-3.5 h-3.5 text-primary" />
+            <div className="hidden md:flex items-center gap-2 text-label-sm text-slate-300 font-medium bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+              <Clock className="w-3.5 h-3.5 text-emerald-400" />
               <span>OPD Room #3 · Session Active</span>
             </div>
 
@@ -350,7 +350,7 @@ export default function DoctorScreen({ onLogout }) {
                 logout();
                 if (onLogout) onLogout();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant hover:bg-surface-container hover:text-error text-label-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:bg-red-950/40 hover:border-red-500/40 text-slate-300 hover:text-red-400 text-label-sm font-semibold transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Exit</span>
@@ -363,8 +363,8 @@ export default function DoctorScreen({ onLogout }) {
       <main className="max-w-7xl mx-auto w-full px-gutter-md md:px-gutter-xl py-gutter-lg flex-1 flex flex-col gap-gutter-lg">
         {/* 2. Patient Queue Selector Ribbon */}
         <div className="flex items-center gap-gutter-sm overflow-x-auto pb-1 scrollbar-none">
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface-variant font-label text-label-sm shrink-0 border border-outline-variant">
-            <Users className="w-4 h-4 text-primary" />
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white font-label text-label-sm shrink-0 border border-slate-800 shadow-xs">
+            <Users className="w-4 h-4 text-emerald-400" />
             <span className="font-bold">OPD Queue:</span>
           </div>
 
@@ -381,29 +381,29 @@ export default function DoctorScreen({ onLogout }) {
                 onClick={() => selectCase(c.id)}
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl font-label text-label-sm shrink-0 border transition-all ${
                   isSelected
-                    ? 'bg-primary-container border-primary text-on-primary-container shadow-xs ring-1 ring-primary'
+                    ? 'bg-white border-2 border-emerald-600 text-slate-900 shadow-sm ring-2 ring-emerald-500/20 font-bold'
                     : isAttended
-                    ? 'bg-surface-container-lowest border-outline-variant/60 text-outline line-through hover:bg-surface-container-low'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface hover:border-primary/50 hover:bg-surface-container-low'
+                    ? 'bg-slate-100 border-slate-200 text-slate-400 line-through hover:bg-slate-200/50'
+                    : 'bg-white border border-slate-200 text-slate-800 hover:border-emerald-500 hover:bg-emerald-50/20'
                 }`}
               >
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
-                    isEmg ? 'bg-emergency animate-ping' : isUrg ? 'bg-urgent' : isAttended ? 'bg-outline' : 'bg-routine'
+                    isEmg ? 'bg-emergency animate-ping' : isUrg ? 'bg-urgent' : isAttended ? 'bg-slate-400' : 'bg-emerald-600'
                   }`}
                 />
-                <span className="font-label text-label-md font-bold text-on-surface">
+                <span className="font-label text-label-md font-bold text-slate-900">
                   {c.token} · {c.name}
                 </span>
                 <span
                   className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                     isAttended
-                      ? 'bg-surface-container text-outline no-underline'
+                      ? 'bg-slate-100 text-slate-400 no-underline'
                       : isEmg
                       ? 'bg-emergency-container text-on-emergency-container font-bold'
                       : isUrg
-                      ? 'bg-urgent-container text-on-urgent-container'
-                      : 'bg-routine-container text-on-routine-container'
+                      ? 'bg-urgent-container text-on-urgent-container font-bold'
+                      : 'bg-emerald-100 text-emerald-800 font-bold'
                   }`}
                 >
                   {c.queueBadge}
@@ -1017,13 +1017,13 @@ export default function DoctorScreen({ onLogout }) {
         </div>
       </main>
 
-      {/* Footer Safety Disclaimer */}
-      <footer className="bg-surface-container-lowest border-t border-outline-variant px-gutter-md py-3 text-center text-on-surface-variant text-body-sm flex items-center justify-between max-w-7xl mx-auto w-full flex-wrap gap-2">
-        <p className="flex items-center gap-1.5">
-          <Stethoscope className="w-4 h-4 text-primary" />
+      {/* Footer Safety Disclaimer (Slate Charcoal Framing) */}
+      <footer className="bg-slate-900 border-t border-slate-800 px-gutter-md py-3 text-center text-slate-300 text-body-sm flex items-center justify-between max-w-7xl mx-auto w-full flex-wrap gap-2 shadow-xs">
+        <p className="flex items-center gap-1.5 text-slate-300">
+          <Stethoscope className="w-4 h-4 text-emerald-400" />
           <span>Intake support only. The attending doctor makes all diagnostic and therapeutic decisions.</span>
         </p>
-        <span className="font-mono text-xs text-outline">
+        <span className="font-mono text-xs text-slate-400">
           DPDP Act 2023 Ephemeral Memory Compliant
         </span>
       </footer>

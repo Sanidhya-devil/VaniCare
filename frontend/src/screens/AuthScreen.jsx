@@ -119,20 +119,20 @@ export default function AuthScreen({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-surface">
-      {/* Left Brand & Trust Panel */}
-      <aside className="lg:col-span-5 bg-secondary text-on-secondary p-gutter-lg md:p-12 flex flex-col justify-between gap-gutter-xl shadow-lg">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-100">
+      {/* Left Brand & Trust Panel (Slate Charcoal + White + Green) */}
+      <aside className="lg:col-span-5 bg-slate-950 text-white border-r border-slate-800 p-gutter-lg md:p-12 flex flex-col justify-between gap-gutter-xl shadow-xl">
         <div className="flex flex-col gap-gutter-xl">
           {/* Brand Mark */}
           <div className="flex items-center gap-gutter-sm">
-            <div className="w-11 h-11 rounded-xl bg-on-secondary/15 border border-on-secondary/25 flex items-center justify-center">
-              <Activity className="w-6 h-6 text-on-secondary" />
+            <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-xs">
+              <Activity className="w-6 h-6 text-emerald-400" />
             </div>
             <div>
-              <span className="font-headline text-headline-md tracking-tight block font-bold">
+              <span className="font-headline text-headline-md tracking-tight block font-bold text-white">
                 VaniCare
               </span>
-              <span className="font-label text-label-sm text-on-secondary/80 font-medium">
+              <span className="font-label text-label-sm text-emerald-400 font-semibold tracking-wider">
                 CLINICAL VOICE INTAKE · OPD
               </span>
             </div>
@@ -140,48 +140,48 @@ export default function AuthScreen({ onNavigate }) {
 
           {/* Bilingual Hero Tagline */}
           <div className="flex flex-col gap-gutter-md max-w-md">
-            <p className="font-devanagari text-display-lg-mobile md:text-display-lg text-on-secondary font-bold leading-tight">
+            <p className="font-devanagari text-display-lg-mobile md:text-display-lg text-white font-bold leading-tight">
               आवाज़ से देखभाल
             </p>
-            <h1 className="font-headline text-title-lg text-on-secondary/90 font-medium leading-relaxed">
+            <h1 className="font-headline text-title-lg text-emerald-400 font-semibold leading-relaxed">
               Zero-Typing Clinical Intake for Indian Outpatient Clinics
             </h1>
-            <p className="font-body text-body-md text-on-secondary/80 leading-relaxed">
+            <p className="font-body text-body-md text-slate-300 leading-relaxed">
               Patients speak naturally in Hindi or Hinglish. Physicians receive structured English S-O-A-P notes in real time with verbatim evidence.
             </p>
           </div>
 
           {/* 3 Concise Trust Indicators */}
-          <ul className="flex flex-col gap-gutter-md max-w-md pt-gutter-md border-t border-on-secondary/20">
+          <ul className="flex flex-col gap-gutter-md max-w-md pt-gutter-md border-t border-slate-800">
             <li className="flex items-start gap-gutter-md">
-              <ShieldCheck className="w-5 h-5 text-on-secondary mt-0.5 shrink-0" />
+              <ShieldCheck className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="font-label text-label-lg text-on-secondary font-semibold">
+                <p className="font-label text-label-lg text-white font-semibold">
                   ABDM &amp; DPDP Act Ephemeral Privacy
                 </p>
-                <p className="font-body text-body-sm text-on-secondary/80">
+                <p className="font-body text-body-sm text-slate-400">
                   Zero disk storage. State lives in RAM and purges upon clinic consultation handoff.
                 </p>
               </div>
             </li>
             <li className="flex items-start gap-gutter-md">
-              <Languages className="w-5 h-5 text-on-secondary mt-0.5 shrink-0" />
+              <Languages className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="font-label text-label-lg text-on-secondary font-semibold">
+                <p className="font-label text-label-lg text-white font-semibold">
                   Bilingual Hindi &amp; Hinglish AI
                 </p>
-                <p className="font-body text-body-sm text-on-secondary/80">
+                <p className="font-body text-body-sm text-slate-400">
                   Real-time Devanagari &amp; Romanized Hinglish voice capture with verbal read-back confirmation.
                 </p>
               </div>
             </li>
             <li className="flex items-start gap-gutter-md">
-              <Touchpad className="w-5 h-5 text-on-secondary mt-0.5 shrink-0" />
+              <Touchpad className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="font-label text-label-lg text-on-secondary font-semibold">
+                <p className="font-label text-label-lg text-white font-semibold">
                   Zero-Jargon Patient Kiosk
                 </p>
-                <p className="font-body text-body-sm text-on-secondary/80">
+                <p className="font-body text-body-sm text-slate-400">
                   Accessible waiting-room tablet interface with 8-symptom touch fallback grid.
                 </p>
               </div>
@@ -189,23 +189,23 @@ export default function AuthScreen({ onNavigate }) {
           </ul>
         </div>
 
-        <footer className="flex items-center justify-between text-body-sm text-on-secondary/70 pt-gutter-lg border-t border-on-secondary/15">
+        <footer className="flex items-center justify-between text-body-sm text-slate-400 pt-gutter-lg border-t border-slate-800/80">
           <span className="font-mono text-mono-sm">PORTAL: /auth</span>
           <span className="font-body text-body-sm">VaniCare OPD v2.4</span>
         </footer>
       </aside>
 
       {/* Right Main Authentication Workspace */}
-      <main className="lg:col-span-7 flex items-center justify-center p-gutter-md md:p-gutter-xl bg-surface">
+      <main className="lg:col-span-7 flex items-center justify-center p-gutter-md md:p-gutter-xl bg-slate-100">
         <div className="w-full max-w-lg flex flex-col gap-gutter-lg">
           {/* Elevated Auth Card */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-lg md:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-            {/* Segmented Role Switcher */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-gutter-lg md:p-gutter-xl shadow-md flex flex-col gap-gutter-lg">
+            {/* Segmented Role Switcher (Slate Charcoal Container) */}
             <div className="w-full">
               <div
                 role="tablist"
                 aria-label="Select authentication role"
-                className="grid grid-cols-2 p-1 rounded-xl bg-surface-container border border-outline-variant"
+                className="grid grid-cols-2 p-1 rounded-xl bg-slate-900 border border-slate-800 shadow-xs"
               >
                 <button
                   type="button"
@@ -214,11 +214,11 @@ export default function AuthScreen({ onNavigate }) {
                   onClick={() => setRole('patient')}
                   className={`py-2.5 px-gutter-md rounded-lg flex items-center justify-center gap-gutter-sm transition-all font-label text-label-lg ${
                     role === 'patient'
-                      ? 'bg-surface-container-lowest text-primary shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-white text-slate-900 shadow-sm font-bold'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <User className="w-4 h-4" />
+                  <User className={`w-4 h-4 ${role === 'patient' ? 'text-emerald-600' : ''}`} />
                   <span>Patient (रोगी)</span>
                 </button>
                 <button
@@ -228,11 +228,11 @@ export default function AuthScreen({ onNavigate }) {
                   onClick={() => setRole('doctor')}
                   className={`py-2.5 px-gutter-md rounded-lg flex items-center justify-center gap-gutter-sm transition-all font-label text-label-lg ${
                     role === 'doctor'
-                      ? 'bg-surface-container-lowest text-primary shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-white text-slate-900 shadow-sm font-bold'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <Stethoscope className="w-4 h-4" />
+                  <Stethoscope className={`w-4 h-4 ${role === 'doctor' ? 'text-emerald-600' : ''}`} />
                   <span>Doctor (चिकित्सक)</span>
                 </button>
               </div>
@@ -643,7 +643,7 @@ export default function AuthScreen({ onNavigate }) {
                         type="button"
                         onClick={handleVerifyLicense}
                         disabled={isVerifying}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-secondary text-on-secondary hover:opacity-95 font-label text-label-md font-semibold transition-opacity shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 font-label text-label-md font-semibold transition-colors shrink-0 shadow-xs"
                       >
                         <Verified className="w-4 h-4" />
                         <span>{isVerifying ? 'Checking...' : 'Verify License'}</span>
