@@ -14,9 +14,11 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSession } from '../context/SessionContext.jsx';
 
 export default function AuthScreen({ onNavigate }) {
   const { loginPatient, loginDoctor } = useAuth();
+  const { initPatientSession } = useSession();
   const [role, setRole] = useState('patient'); // 'patient' | 'doctor'
   const [patientStep, setPatientStep] = useState(1); // 1: mobile, 2: otp, 3: profile
 
@@ -63,22 +65,24 @@ export default function AuthScreen({ onNavigate }) {
   };
 
   const handleCompletePatientOnboarding = () => {
-    loginPatient({
+    const user = loginPatient({
       name,
       age: parseInt(age, 10) || 34,
       gender,
       mobile: '+91 ' + mobile
     });
+    if (initPatientSession) initPatientSession(user);
     if (onNavigate) onNavigate('patient');
   };
 
   const handleDemoPatientBypass = () => {
-    loginPatient({
+    const user = loginPatient({
       name: 'Ramesh Kumar',
       age: 34,
       gender: 'Male / पुरुष',
       mobile: '+91 98765 43210'
     });
+    if (initPatientSession) initPatientSession(user);
     if (onNavigate) onNavigate('patient');
   };
 

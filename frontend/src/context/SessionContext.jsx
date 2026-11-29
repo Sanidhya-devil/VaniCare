@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useAuth } from './AuthContext.jsx';
 import { VaniCareWebSocketClient } from '../utils/websocket.js';
 import { speechService } from '../utils/speech.js';
 
@@ -344,10 +345,13 @@ export const CLINICAL_CASES = [
 ];
 
 export function SessionProvider({ children }) {
+  const { currentUser } = useAuth();
   const [cases, setCases] = useState(CLINICAL_CASES);
-  const [activeCaseId, setActiveCaseId] = useState("OPD-104");
+  const [activeCaseId, setActiveCaseId] = useState(() => {
+    return currentUser?.role === 'patient' && currentUser.id ? currentUser.id : "OPD-104";
+  });
   const [readBackStatus, setReadBackStatus] = useState("pending");
-  const [selectedTiles, setSelectedTiles] = useState(["bukhar", "sar_dard"]);
+  const [selectedTiles, setSelectedTiles] = useState([]);
   const [syncChannel, setSyncChannel] = useState(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [calledPatient, setCalledPatient] = useState(null);
@@ -563,16 +567,31 @@ export function SessionProvider({ children }) {
   }, []);
 
   /**
-   * Initializes a completely fresh patient voice intake session
+   * Initializes or activates a clean intake session for the logged in patient.
    */
-  const startNewPatientSession = useCallback((patientInfo = {}) => {
-    const newId = `OPD-${Math.floor(105 + Math.random() * 890)}`;
+  const initPatientSession = useCallback((patientUser) => {
+    if (!patientUser) return null;
+    const pId = patientUser.id || `OPD-${Math.floor(105 + Math.random() * 890)}`;
+    const pToken = patientUser.token || `#${pId.replace('OPD-', '')}`;
+    const pName = patientUser.name || "मरीज़ (Patient)";
+    const pMobile = patientUser.mobile || "+91 98765 00000";
+    const pAgeSex = `${patientUser.age || 34}${patientUser.gender?.includes('Female') ? 'F' : 'M'}`;
+
+    // If case already exists in memory with clean messages, activate it
+    const existing = cases.find((c) => c.id === pId);
+    if (existing) {
+      setActiveCaseId(pId);
+      setSelectedTiles([]);
+      setReadBackStatus("pending");
+      return existing;
+    }
+
     const newCase = {
-      id: newId,
-      token: patientInfo.token || `#${newId.replace('OPD-', '')}`,
-      name: patientInfo.name || "नया मरीज़ (Patient)",
-      ageSex: patientInfo.ageSex || "30M",
-      mobile: patientInfo.mobile || "+91 98765 00000",
+      id: pId,
+      token: pToken,
+      name: pName,
+      ageSex: pAgeSex,
+      mobile: pMobile,
       assignedDoctor: "Dr. Rajesh Mehta",
       assignedRoom: "OPD Room #3",
       triage: "routine",
@@ -585,8 +604,73 @@ export function SessionProvider({ children }) {
         {
           id: "m-welcome",
           sender: "ai",
-          hi: "नमस्ते! मैं वाणी हूँ। आज आपको क्या परेशानी या तकलीफ़ है? आराम से बोलिए।",
-          en: "Namaste! Main Vani hoon. Aaj aapko kya pareshani ya takleef hai? Aaram se boliye."
+          hi: `नमस्ते ${pName && !pName.includes("मरीज़") ? pName + " जी" : ""}! मैं वाणी हूँ। आज आपको क्या परेशानी या तकलीफ़ है? आराम से बोलिए।`,
+          en: `Namaste ${pName && !pName.includes("मरीज़") ? pName + " ji" : ""}! Main Vani hoon. Aaj aapko kya pareshani ya takleef hai? Aaram se boliye.`
+        }
+      ],
+      soap: {
+        subjective: {
+          chiefComplaint: null,
+          duration: "pending",
+          severity: "pending",
+          associatedSymptoms: [],
+          medications: null,
+          allergies: null
+        },
+        objective: {
+          vitals: ["Temp: Not recorded", "BP: Not measured", "Pulse: Not measured"],
+          disclaimer: "No clinical exam performed"
+        },
+        assessment: {
+          triageLevel: "Routine Queue",
+          redFlags: "None reported yet"
+        },
+        plan: "Pending doctor evaluation"
+      },
+      auditFeed: []
+    };
+
+    setCases((prev) => [newCase, ...prev.filter((c) => c.id !== pId)]);
+    setActiveCaseId(pId);
+    setReadBackStatus("pending");
+    setSelectedTiles([]);
+    syncChannel?.postMessage({
+      type: "SELECT_CASE",
+      payload: { id: pId }
+    });
+    return newCase;
+  }, [cases, syncChannel]);
+
+  /**
+   * Initializes a completely fresh patient voice intake session
+   */
+  const startNewPatientSession = useCallback((patientInfo = {}) => {
+    const newId = `OPD-${Math.floor(105 + Math.random() * 890)}`;
+    const pName = patientInfo.name || currentUser?.name || "नया मरीज़ (Patient)";
+    const pMobile = patientInfo.mobile || currentUser?.mobile || "+91 98765 00000";
+    const pAgeSex = patientInfo.ageSex || (currentUser ? `${currentUser.age || 30}${currentUser.gender?.includes('Female') ? 'F' : 'M'}` : "30M");
+    const pToken = patientInfo.token || `#${newId.replace('OPD-', '')}`;
+
+    const newCase = {
+      id: newId,
+      token: pToken,
+      name: pName,
+      ageSex: pAgeSex,
+      mobile: pMobile,
+      assignedDoctor: "Dr. Rajesh Mehta",
+      assignedRoom: "OPD Room #3",
+      triage: "routine",
+      intakeStatus: "IN_PROGRESS",
+      queueBadge: "Routine Queue",
+      triageTitle: "ROUTINE / गैर-आपातकालीन",
+      triageRationale: "New patient voice intake session in progress.",
+      readBackText: "कृपया अपनी तकलीफ़ बोलकर बताएं।",
+      messages: [
+        {
+          id: "m-welcome",
+          sender: "ai",
+          hi: `नमस्ते ${pName && !pName.includes("मरीज़") ? pName + " जी" : ""}! मैं वाणी हूँ। आज आपको क्या परेशानी या तकलीफ़ है? आराम से बोलिए।`,
+          en: `Namaste ${pName && !pName.includes("मरीज़") ? pName + " ji" : ""}! Main Vani hoon. Aaj aapko kya pareshani ya takleef hai? Aaram se boliye.`
         }
       ],
       soap: {
@@ -619,9 +703,23 @@ export function SessionProvider({ children }) {
       type: "SELECT_CASE",
       payload: { id: newId }
     });
-    speechService.speak("नमस्ते! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।", "hi-IN");
+    speechService.speak(`नमस्ते ${pName && !pName.includes("मरीज़") ? pName + " जी" : ""}! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।`, "hi-IN");
     return newCase;
-  }, [syncChannel]);
+  }, [currentUser, syncChannel]);
+
+  // Synchronize activeCase with logged in patient
+  useEffect(() => {
+    if (currentUser?.role === 'patient' && currentUser.id) {
+      const match = cases.find((c) => c.id === currentUser.id);
+      if (match) {
+        if (activeCaseId !== currentUser.id) {
+          setActiveCaseId(currentUser.id);
+        }
+      } else {
+        initPatientSession(currentUser);
+      }
+    }
+  }, [currentUser, initPatientSession, cases, activeCaseId]);
 
   // Connect to FastAPI WebSocket for the active case
   useEffect(() => {
@@ -648,17 +746,30 @@ export function SessionProvider({ children }) {
       if (!data) return;
       const textHi = data.hi || data.hindi || "नमस्ते! बताइए क्या तकलीफ़ है?";
       const textEn = data.hinglish || data.assistant_text || data.en || "Namaste! Batayein kya takleef hai?";
-      const aiMsg = {
-        id: "ai-" + Date.now(),
-        sender: "ai",
-        hi: textHi,
-        hinglish: textEn,
-        en: textEn
-      };
-      addMessage(activeCaseId, aiMsg);
+
+      // Deduplicate welcome greeting if already present in messages
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== activeCaseId) return c;
+          const hasWelcome = (c.messages || []).some(
+            (m) => m.id === "m-welcome" || (m.sender === "ai" && (m.hi?.includes("वाणी हूँ") || m.hi?.includes("नमस्ते")))
+          );
+          if (hasWelcome && c.messages.length === 1) {
+            return c;
+          }
+          const aiMsg = {
+            id: "ai-" + Date.now(),
+            sender: "ai",
+            hi: textHi,
+            hinglish: textEn,
+            en: textEn
+          };
+          return { ...c, messages: [...c.messages, aiMsg] };
+        })
+      );
 
       if (data.speak !== false) {
-        speechService.speak(aiMsg.hi, "hi-IN");
+        speechService.speak(textHi, "hi-IN");
       }
     });
 
@@ -1146,6 +1257,7 @@ export function SessionProvider({ children }) {
         completeConsultation,
         callPatient,
         startNewPatientSession,
+        initPatientSession,
         processPatientUtterance,
         handleReadBackConfirmation,
         handleSymptomTileSelection

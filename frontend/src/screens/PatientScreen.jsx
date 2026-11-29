@@ -56,11 +56,31 @@ export default function PatientScreen({ onLogout }) {
     handleSymptomTileSelection
   } = useSession();
 
-  const [voiceState, setVoiceState] = useState('listening'); // 'idle' | 'listening' | 'processing' | 'speaking'
+  const [voiceState, setVoiceState] = useState('idle'); // 'idle' | 'listening' | 'processing' | 'speaking'
   const [langPref, setLangPref] = useState('hi'); // 'hi' | 'hinglish'
   const [frequencyData, setFrequencyData] = useState(null);
+  const [liveInterim, setLiveInterim] = useState('');
+  const [speechError, setSpeechError] = useState(null);
   const canvasRef = useRef(null);
   const chatBottomRef = useRef(null);
+
+  // Subscribe to TTS speaking status from speechService
+  useEffect(() => {
+    const unsubscribe = speechService.subscribeSpeakingState((isSpeaking) => {
+      if (isSpeaking) {
+        setVoiceState('speaking');
+        setLiveInterim('');
+      } else {
+        setVoiceState((prev) => (prev === 'speaking' ? 'idle' : prev));
+      }
+    });
+    return () => {
+      unsubscribe();
+      speechService.stop();
+      audioVisualizer.stop();
+      speechService.stopSpeaking();
+    };
+  }, []);
 
   // Auto-scroll chat
   useEffect(() => {
@@ -160,32 +180,64 @@ export default function PatientScreen({ onLogout }) {
   }, [voiceState, frequencyData]);
 
   const handleToggleMic = async () => {
-    if (voiceState === 'idle') {
-      await audioVisualizer.start();
-      setVoiceState('listening');
+    setSpeechError(null);
 
-      speechService.start(
-        async ({ final }) => {
+    if (voiceState === 'idle') {
+      setVoiceState('listening');
+      setLiveInterim('');
+
+      await audioVisualizer.start();
+
+      const started = speechService.start(
+        async ({ final, interim }) => {
+          if (interim) {
+            setLiveInterim(interim);
+          }
+
           if (final) {
+            // Immediate mic shutdown to prevent trailing words, echo, and background chatter
+            speechService.stop();
+            audioVisualizer.stop();
+            setLiveInterim('');
             setVoiceState('processing');
-            await processPatientUtterance(activeCase.id, final);
-            setTimeout(() => setVoiceState('listening'), 800);
+
+            try {
+              await processPatientUtterance(activeCase?.id, final);
+            } catch (err) {
+              console.error('Error processing utterance:', err);
+            } finally {
+              setVoiceState((prev) => (prev === 'processing' ? 'idle' : prev));
+            }
           }
         },
-        (err) => console.warn('Speech error:', err),
-        () => {
-          if (voiceState === 'listening') {
-            setVoiceState('idle');
+        (err) => {
+          console.warn('Speech error received:', err);
+          speechService.stop();
+          audioVisualizer.stop();
+          setLiveInterim('');
+          setVoiceState('idle');
+          if (err?.code !== 'aborted') {
+            setSpeechError(err?.message || 'माइक में कोई आवाज़ सुनाई नहीं दी। कृपया फिर से बोलें।');
           }
+        },
+        () => {
+          audioVisualizer.stop();
+          setLiveInterim('');
+          setVoiceState((prev) => (prev === 'listening' ? 'idle' : prev));
         }
       );
-    } else if (voiceState === 'listening') {
-      speechService.stop();
-      audioVisualizer.stop();
+
+      if (!started) {
+        audioVisualizer.stop();
+        setVoiceState('idle');
+      }
+    } else if (voiceState === 'speaking') {
+      speechService.stopSpeaking();
       setVoiceState('idle');
     } else {
       speechService.stop();
       audioVisualizer.stop();
+      setLiveInterim('');
       setVoiceState('idle');
     }
   };
@@ -196,7 +248,7 @@ export default function PatientScreen({ onLogout }) {
       text,
       langPref === 'hi' ? 'hi-IN' : 'en-IN',
       () => setVoiceState('speaking'),
-      () => setVoiceState('listening')
+      () => setVoiceState('idle')
     );
   };
 
@@ -209,7 +261,7 @@ export default function PatientScreen({ onLogout }) {
     handleSymptomTileSelection(sym);
   };
 
-  const currentStep = readBackStatus === 'confirmed' ? 3 : voiceState === 'listening' ? 1 : 2;
+  const currentStep = readBackStatus === 'confirmed' ? 3 : (activeCase?.messages?.length > 1 ? 2 : 1);
 
   const patientName = currentUser?.name || activeCase?.name || 'मरीज़';
   const patientToken = currentUser?.token || activeCase?.token || 'OPD #104';
@@ -275,7 +327,7 @@ export default function PatientScreen({ onLogout }) {
 
             <button
               type="button"
-              onClick={() => startNewPatientSession()}
+              onClick={() => startNewPatientSession({ name: patientName, mobile: patientMobile })}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 text-label-sm font-semibold transition-colors"
               title="Start a fresh patient intake session"
             >
@@ -408,21 +460,34 @@ export default function PatientScreen({ onLogout }) {
             {voiceState === 'processing' && (
               <span className="absolute inset-1 rounded-full bg-processing-amber/30 animate-pulse" />
             )}
+            {voiceState === 'speaking' && (
+              <span className="absolute inset-2 rounded-full bg-primary/30 animate-ping" />
+            )}
 
             <button
               type="button"
               onClick={handleToggleMic}
-              aria-label={voiceState === 'listening' ? 'Stop listening' : 'Start speaking'}
+              aria-label={
+                voiceState === 'listening'
+                  ? 'Stop listening'
+                  : voiceState === 'speaking'
+                  ? 'Stop AI voice'
+                  : 'Start speaking'
+              }
               className={`relative z-10 w-24 h-24 rounded-full flex items-center justify-center text-on-primary shadow-xl transition-transform duration-state-change hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 ${
                 voiceState === 'listening'
                   ? 'bg-listening-emerald hover:bg-secondary'
                   : voiceState === 'processing'
                   ? 'bg-processing-amber'
+                  : voiceState === 'speaking'
+                  ? 'bg-primary hover:bg-primary/90'
                   : 'bg-primary hover:bg-on-primary-container'
               }`}
             >
               {voiceState === 'processing' ? (
                 <Loader2 className="w-10 h-10 animate-spin" />
+              ) : voiceState === 'speaking' ? (
+                <Volume2 className="w-10 h-10 animate-pulse" />
               ) : voiceState === 'listening' ? (
                 <Mic className="w-10 h-10" />
               ) : (
@@ -438,14 +503,74 @@ export default function PatientScreen({ onLogout }) {
                 ? 'सुन रही हूँ... अपनी तकलीफ़ आराम से बताइए।'
                 : voiceState === 'processing'
                 ? 'समझ रही हूँ... कृपया थोड़ा इंतज़ार करें।'
+                : voiceState === 'speaking'
+                ? 'बोल रही हूँ... (रोकने के लिए माइक दबाएं)'
                 : 'माइक बटन दबाएं और बोलना शुरू करें।'}
             </p>
             <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
               {voiceState === 'listening'
-                ? 'Sun rahi hoon... Apni takleef aaram se bataiye.'
-                : 'Speak naturally in everyday Hindi or Hinglish'}
+                ? 'बोलना पूरा होते ही माइक अपने आप बंद हो जाएगा'
+                : voiceState === 'processing'
+                ? 'Processing clinical speech & red flags...'
+                : voiceState === 'speaking'
+                ? 'AI speaking response... tap to interrupt'
+                : 'Tap large button or use symptom touch tiles below'}
             </p>
           </div>
+
+          {/* Real-time Interim Live Preview */}
+          {voiceState === 'listening' && liveInterim && (
+            <div className="w-full max-w-sm bg-listening-sky/10 border border-listening-sky/30 rounded-xl px-4 py-2 text-center transition-all animate-fadeIn">
+              <span className="text-[11px] font-bold text-primary block uppercase tracking-wider mb-0.5">
+                सुनाई दे रहा है (Live Hearing):
+              </span>
+              <p className="text-sm font-semibold text-on-surface italic">
+                "{liveInterim}"
+              </p>
+            </div>
+          )}
+
+          {/* Done Speaking Shortcut Button */}
+          {voiceState === 'listening' && (
+            <button
+              type="button"
+              onClick={() => {
+                speechService.stop();
+                audioVisualizer.stop();
+                const textToSend = liveInterim.trim();
+                setLiveInterim('');
+                if (textToSend) {
+                  setVoiceState('processing');
+                  processPatientUtterance(activeCase?.id, textToSend)
+                    .finally(() => setVoiceState((prev) => (prev === 'processing' ? 'idle' : prev)));
+                } else {
+                  setVoiceState('idle');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container hover:bg-secondary/30 text-xs font-semibold transition-colors shadow-2xs"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>बोल दिया (Done Speaking)</span>
+            </button>
+          )}
+
+          {/* Speech Error Banner */}
+          {speechError && (
+            <div className="w-full max-w-md bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-2xs">
+              <div className="flex items-center gap-2 text-left">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <p className="text-xs font-semibold text-amber-900">{speechError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSpeechError(null)}
+                className="text-amber-800 hover:text-amber-950 text-xs font-bold px-1.5 py-0.5 rounded"
+                aria-label="Dismiss error"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* 32-Bar Audio Waveform Canvas */}
           <canvas

@@ -28,11 +28,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const loginPatient = (patientData) => {
+    const tokenNum = Math.floor(105 + Math.random() * 890);
     const user = {
       role: 'patient',
-      id: patientData.id || 'OPD-104',
-      token: patientData.token || 'OPD #104',
-      name: patientData.name || 'Ramesh Kumar',
+      id: patientData.id || `OPD-${tokenNum}`,
+      token: patientData.token || `OPD #${tokenNum}`,
+      name: patientData.name || 'नया मरीज़ (Patient)',
       age: patientData.age || 34,
       gender: patientData.gender || 'Male / पुरुष',
       mobile: patientData.mobile || '+91 98765 43210',
