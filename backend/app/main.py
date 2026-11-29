@@ -24,12 +24,18 @@ from pydantic import BaseModel
 
 from app.models import SessionState, UrgencyLevel
 from app.session import session_manager
+from app import database
 
 app = FastAPI(
     title="VaniCare Voice-First OPD Clinical Intake API",
     version="1.0.0",
     description="Low-latency bilingual clinical voice intake and deterministic red-flag triage engine."
 )
+
+@app.on_event("startup")
+async def startup_event():
+    """Initializes SQLite database and pre-seeds clinical cases on startup."""
+    await database.init_db()
 
 # Enable CORS for local Vite development frontend
 app.add_middleware(
@@ -141,6 +147,37 @@ async def export_soap(session_id: str):
     }
 
 
+# =====================================================================
+# Database Persistence REST API Endpoints
+# =====================================================================
+
+@app.get("/api/sessions")
+async def list_persisted_sessions():
+    """Returns all persisted patient sessions from SQLite database."""
+    return await database.get_all_sessions()
+
+
+@app.get("/api/sessions/{session_id}")
+async def get_persisted_session_detail(session_id: str):
+    """Returns complete session history including chat stream, SOAP card, and audit feed."""
+    detail = await database.get_session_detail(session_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found in database.")
+    return detail
+
+
+@app.delete("/api/sessions/{session_id}")
+async def delete_persisted_session(session_id: str):
+    """Purges session from both in-memory RAM and SQLite persistence."""
+    await session_manager.purge_session(session_id)
+    success = await database.purge_session_db(session_id)
+    return {
+        "status": "purged",
+        "session_id": session_id,
+        "deleted_from_db": success
+    }
+
+
 @app.websocket("/ws/{session_id}")
 async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """
@@ -217,6 +254,8 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                 if confirmed:
                     session.confirmed = True
                     session.state = SessionState.READY
+                    conf_hi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।"
+                    conf_en = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein."
                     await websocket.send_json({
                         "type": "session_status",
                         "data": {"status": "READY FOR DOCTOR"}
@@ -224,22 +263,35 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     await websocket.send_json({
                         "type": "assistant_message",
                         "data": {
-                            "hi": "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।",
-                            "hinglish": "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.",
+                            "hi": conf_hi,
+                            "hinglish": conf_en,
                             "speak": True
                         }
                     })
+                    try:
+                        await database.save_message(session_id, "patient", "हाँ, बिल्कुल सही है।", "Haan, bilkul sahi hai.")
+                        await database.save_message(session_id, "ai", conf_hi, conf_en)
+                        await database.save_soap(session_id, session.soap.model_dump(), session.soap.A.urgency.value, session.soap.A.reason)
+                    except Exception:
+                        pass
                 else:
                     session.confirmed = False
                     session.state = SessionState.ASKING
+                    rej_hi = "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।"
+                    rej_en = "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein."
                     await websocket.send_json({
                         "type": "assistant_message",
                         "data": {
-                            "hi": "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।",
-                            "hinglish": "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.",
+                            "hi": rej_hi,
+                            "hinglish": rej_en,
                             "speak": True
                         }
                     })
+                    try:
+                        await database.save_message(session_id, "patient", "नहीं, इसमें थोड़ा बदलाव करना है।", "Nahi, ismein thoda badlaav karna hai.")
+                        await database.save_message(session_id, "ai", rej_hi, rej_en)
+                    except Exception:
+                        pass
 
             elif event_type == "tile_selected":
                 clinical = payload.get("clinical", "")

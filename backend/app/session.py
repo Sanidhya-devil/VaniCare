@@ -14,6 +14,7 @@ from app.redflags import red_flag_engine
 from app.extractor import extractor
 from app.planner import question_planner
 from app.validator import safety_validator
+from app import database
 
 SESSION_TTL_SECONDS = 900  # 15 minutes
 
@@ -49,6 +50,10 @@ class SessionManager:
                 updated_at=now
             )
             self._sessions[session_id] = data
+            try:
+                await database.save_session(session_id, patient_name, patient_token, patient_mobile)
+            except Exception as e:
+                print(f"DB session init warning: {e}")
             return data
 
     async def get_session(self, session_id: str) -> Optional[SessionData]:
@@ -69,6 +74,10 @@ class SessionManager:
         Explicitly wipes all session state from server memory immediately (DPDP Act).
         """
         async with self._lock:
+            try:
+                await database.purge_session_db(session_id)
+            except Exception:
+                pass
             if session_id in self._sessions:
                 del self._sessions[session_id]
                 return True
@@ -97,6 +106,12 @@ class SessionManager:
             cleaned = process_transcript(raw_text)
             session.transcript_clean.append(cleaned)
 
+            # Persist patient message to SQLite DB
+            try:
+                await database.save_message(session_id, "patient", raw_text, raw_text)
+            except Exception:
+                pass
+
             # 2. Self-Correction Resolver
             resolved_text, new_corrections = resolver.resolve(cleaned)
             if new_corrections:
@@ -105,6 +120,15 @@ class SessionManager:
                 for c in new_corrections:
                     if c.field in ["duration", "number"]:
                         session.soap.S.duration_audit_tag = f"Corrected: {c.from_val} -> {c.to_val}"
+                    try:
+                        await database.record_audit(
+                            session_id,
+                            c.field,
+                            f"{c.from_val} -> {c.to_val}",
+                            "Voice self-correction replacement"
+                        )
+                    except Exception:
+                        pass
 
             # 3. Red-Flag Evaluation
             urgency, rationale, red_flags = red_flag_engine.evaluate(raw_text)
@@ -121,7 +145,7 @@ class SessionManager:
                     "Aapko abhi doctor ya emergency madad ki zaroorat ho sakti hai. "
                     "Kripya turant nazdeeki emergency room jayein ya 108 par call karein."
                 )
-                return {
+                res = {
                     "state": SessionState.EMERGENCY.value,
                     "urgency": UrgencyLevel.EMERGENCY.value,
                     "rationale": rationale,
@@ -130,16 +154,27 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
+                await self._persist_turn_db(session_id, res, session.soap)
+                return res
 
-            # Check if patient is confirming read-back
+            # Check if patient is confirming read-back (Devanagari + Hinglish)
             lower_raw = raw_text.lower().strip()
-            if session.state == SessionState.CONFIRMING:
-                if any(w in lower_raw for w in ["haan", "sahi", "bilkul", "theek", "yes", "ha", "correct", "yahi", "right"]):
+            affirmation_words = [
+                "haan", "sahi", "bilkul", "theek", "yes", "ha", "correct", "yahi", "right",
+                "हाँ", "हां", "बिल्कुल सही", "सही है", "ठीक है", "जी हाँ", "सत्यापित", "सब सही"
+            ]
+            rejection_words = [
+                "nahi", "badal", "galat", "no", "change",
+                "नहीं", "बदलो", "गलत", "सुधार", "बदलाव"
+            ]
+
+            if session.state == SessionState.CONFIRMING or any(w in lower_raw for w in ["बिल्कुल सही", "bilkul sahi", "sahi hai", "सही है"]):
+                if any(w in lower_raw for w in affirmation_words):
                     session.confirmed = True
                     session.state = SessionState.READY
                     completion_hi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।"
                     completion_hinglish = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein."
-                    return {
+                    res = {
                         "state": SessionState.READY.value,
                         "urgency": session.soap.A.urgency.value,
                         "rationale": session.soap.A.reason,
@@ -149,12 +184,14 @@ class SessionManager:
                         "soap": session.soap.model_dump(),
                         "corrections": []
                     }
-                elif any(w in lower_raw for w in ["nahi", "badal", "galat", "no", "change"]):
+                    await self._persist_turn_db(session_id, res, session.soap)
+                    return res
+                elif any(w in lower_raw for w in rejection_words):
                     session.confirmed = False
                     session.state = SessionState.ASKING
                     ask_hi = "जी, बताइए क्या बदलाव करना है? आराम से बोलिए।"
                     ask_hinglish = "Ji, batayein kya badlaav karna hai? Aaram se boliye."
-                    return {
+                    res = {
                         "state": SessionState.ASKING.value,
                         "urgency": session.soap.A.urgency.value,
                         "rationale": session.soap.A.reason,
@@ -163,6 +200,8 @@ class SessionManager:
                         "soap": session.soap.model_dump(),
                         "corrections": []
                     }
+                    await self._persist_turn_db(session_id, res, session.soap)
+                    return res
 
             # 4. Structured SOAP Extraction
             session.soap = extractor.extract(resolved_text, session.soap)
@@ -176,7 +215,7 @@ class SessionManager:
                 session.state = SessionState.ASKING
                 # 6. Safety Validation
                 ok, safe_q = safety_validator.validate_outgoing_message(next_hinglish)
-                return {
+                res = {
                     "state": SessionState.ASKING.value,
                     "urgency": session.soap.A.urgency.value,
                     "rationale": session.soap.A.reason,
@@ -185,13 +224,15 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
+                await self._persist_turn_db(session_id, res, session.soap)
+                return res
             else:
                 # Read-Back Confirmation Step
                 session.state = SessionState.CONFIRMING
                 cc = session.soap.S.chief_complaint.clinical if session.soap.S.chief_complaint else "bukhar"
                 dur = session.soap.S.duration or "kuch din"
                 readback_hi = f"Maine ye samjha: {dur} se {cc} hai. Sahi hai?"
-                return {
+                res = {
                     "state": SessionState.CONFIRMING.value,
                     "urgency": session.soap.A.urgency.value,
                     "rationale": session.soap.A.reason,
@@ -201,6 +242,27 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
+                await self._persist_turn_db(session_id, res, session.soap)
+                return res
+
+    async def _persist_turn_db(self, session_id: str, res: dict, soap):
+        """Helper to safely record assistant responses and SOAP cards in SQLite."""
+        try:
+            if "assistant_hindi" in res:
+                await database.save_message(
+                    session_id,
+                    "ai",
+                    res["assistant_hindi"],
+                    res.get("assistant_text", res["assistant_hindi"])
+                )
+            await database.save_soap(
+                session_id,
+                soap.model_dump(),
+                res.get("urgency", soap.A.urgency.value),
+                res.get("rationale", soap.A.reason)
+            )
+        except Exception as e:
+            print(f"DB turn persist warning: {e}")
 
 
 session_manager = SessionManager()

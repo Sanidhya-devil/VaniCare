@@ -179,6 +179,7 @@ export default function PatientScreen({ onLogout }) {
   };
 
   const handleConfirmReadBack = (confirmed) => {
+    if (confirmed && readBackStatus === 'confirmed') return;
     handleReadBackConfirmation(confirmed);
   };
 
@@ -438,7 +439,7 @@ export default function PatientScreen({ onLogout }) {
                     {msg.hi}
                   </p>
                   <p className="font-body text-body-sm text-on-surface-variant mt-1 italic">
-                    {msg.en}
+                    {msg.en || msg.hinglish}
                   </p>
                 </div>
               </div>

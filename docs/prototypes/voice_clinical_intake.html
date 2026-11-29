@@ -528,6 +528,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 sender: 'patient',
                 hi: 'हाँ, बिल्कुल सही है।',
                 hinglish: 'Haan, bilkul sahi hai.'
+              },
+              {
+                id: 'ai-conf-' + Date.now(),
+                sender: 'ai',
+                hi: 'धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।',
+                hinglish: 'Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.'
               }
             ]);
             showToast('Intake confirmed and synced to Doctor SOAP');

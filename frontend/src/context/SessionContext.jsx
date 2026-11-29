@@ -354,6 +354,29 @@ export function SessionProvider({ children }) {
   const wsClientRef = useRef(null);
   const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0];
 
+  // Fetch persisted cases from SQLite database on mount if backend is online
+  useEffect(() => {
+    let isMounted = true;
+    async function loadPersistedSessions() {
+      try {
+        const res = await fetch("http://localhost:8000/api/sessions");
+        if (res.ok) {
+          const dbCases = await res.json();
+          if (isMounted && Array.isArray(dbCases) && dbCases.length > 0) {
+            setCases(dbCases);
+            console.log(`[VaniCare DB] Loaded ${dbCases.length} persistent sessions from SQLite`);
+          }
+        }
+      } catch {
+        console.log("[VaniCare DB] Running in offline mode using bundled CLINICAL_CASES");
+      }
+    }
+    loadPersistedSessions();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // BroadcastChannel for cross-tab sync (Doctor <-> Patient screens)
   useEffect(() => {
     if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -448,11 +471,14 @@ export function SessionProvider({ children }) {
 
     client.on("assistant_message", (data) => {
       if (!data) return;
+      const textHi = data.hi || data.hindi || "नमस्ते! बताइए क्या तकलीफ़ है?";
+      const textEn = data.hinglish || data.assistant_text || data.en || "Namaste! Batayein kya takleef hai?";
       const aiMsg = {
         id: "ai-" + Date.now(),
         sender: "ai",
-        hi: data.hi || data.hindi || "नमस्ते! बताइए क्या तकलीफ़ है?",
-        hinglish: data.hinglish || data.assistant_text || data.en || "Namaste! Batayein kya takleef hai?"
+        hi: textHi,
+        hinglish: textEn,
+        en: textEn
       };
       addMessage(activeCaseId, aiMsg);
 
@@ -748,23 +774,27 @@ export function SessionProvider({ children }) {
    */
   const handleReadBackConfirmation = useCallback((confirmed) => {
     if (confirmed) {
+      if (readBackStatus === "confirmed") return;
       setReadBackStatus("confirmed");
       addMessage(activeCaseId, {
         id: "conf-" + Date.now(),
         sender: "patient",
         hi: "हाँ, बिल्कुल सही है।",
-        hinglish: "Haan, bilkul sahi hai."
+        hinglish: "Haan, bilkul sahi hai.",
+        en: "Haan, bilkul sahi hai."
       });
+
+      const completeHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
+      const completeEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
 
       const sent = wsClientRef.current?.send("readback_confirm", { confirmed: true });
       if (!sent) {
-        const completeHi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।";
-        const completeEn = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein.";
         addMessage(activeCaseId, {
           id: "ai-conf-" + Date.now(),
           sender: "ai",
           hi: completeHi,
-          hinglish: completeEn
+          hinglish: completeEn,
+          en: completeEn
         });
         speechService.speak(completeHi, "hi-IN");
       }
@@ -774,23 +804,26 @@ export function SessionProvider({ children }) {
         id: "rej-" + Date.now(),
         sender: "patient",
         hi: "नहीं, इसमें थोड़ा बदलाव करना है।",
-        hinglish: "Nahi, ismein thoda badlaav karna hai."
+        hinglish: "Nahi, ismein thoda badlaav karna hai.",
+        en: "Nahi, ismein thoda badlaav karna hai."
       });
+
+      const askHi = "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।";
+      const askEn = "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.";
 
       const sent = wsClientRef.current?.send("readback_confirm", { confirmed: false });
       if (!sent) {
-        const askHi = "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।";
-        const askEn = "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein.";
         addMessage(activeCaseId, {
           id: "ai-rej-" + Date.now(),
           sender: "ai",
           hi: askHi,
-          hinglish: askEn
+          hinglish: askEn,
+          en: askEn
         });
         speechService.speak(askHi, "hi-IN");
       }
     }
-  }, [activeCaseId, addMessage]);
+  }, [activeCaseId, addMessage, readBackStatus]);
 
   /**
    * Symptom touch tile selection handler

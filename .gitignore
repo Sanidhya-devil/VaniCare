@@ -54,6 +54,13 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 
+# Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # Operating System
 .DS_Store
 Thumbs.db
