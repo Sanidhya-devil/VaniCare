@@ -88,6 +88,16 @@ def _init_tables_sync():
         timestamp REAL NOT NULL,
         FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS prescriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        medicines_json TEXT NOT NULL,
+        clinical_notes TEXT,
+        follow_up_days INTEGER DEFAULT 3,
+        created_at REAL NOT NULL,
+        FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+    );
     """)
 
     conn.commit()
@@ -317,6 +327,26 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
         for r in a_rows
     ]
 
+    # Prescription
+    cursor.execute("""
+    SELECT medicines_json, clinical_notes, follow_up_days, created_at
+    FROM prescriptions
+    WHERE session_id = ?
+    ORDER BY id DESC LIMIT 1;
+    """, (session_id,))
+    rx_row = cursor.fetchone()
+    prescription = None
+    if rx_row:
+        try:
+            prescription = {
+                "medicines": json.loads(rx_row["medicines_json"]),
+                "clinicalNotes": rx_row["clinical_notes"],
+                "followUpDays": rx_row["follow_up_days"],
+                "createdAt": rx_row["created_at"]
+            }
+        except Exception:
+            prescription = None
+
     conn.close()
 
     return {
@@ -328,13 +358,14 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
         "assignedDoctor": s_row["assigned_doctor"],
         "assignedRoom": s_row["assigned_room"],
         "triage": s_row["triage"],
-        "intakeStatus": "READY FOR DOCTOR" if s_row["confirmed"] else s_row["state"],
-        "queueBadge": "EMERGENCY STAT" if s_row["triage"] == "emergency" else ("Urgent Priority" if s_row["triage"] == "urgent" else "Routine Queue"),
+        "intakeStatus": "ATTENDED" if s_row["state"] == "COMPLETED" else ("READY FOR DOCTOR" if s_row["confirmed"] else s_row["state"]),
+        "queueBadge": "COMPLETED" if s_row["state"] == "COMPLETED" else ("EMERGENCY STAT" if s_row["triage"] == "emergency" else ("Urgent Priority" if s_row["triage"] == "urgent" else "Routine Queue")),
         "triageTitle": s_row["triage_title"],
         "triageRationale": s_row["triage_rationale"],
         "messages": messages,
         "soap": soap,
-        "auditFeed": audit_feed
+        "auditFeed": audit_feed,
+        "prescription": prescription
     }
 
 
@@ -474,3 +505,40 @@ def _purge_session_db_sync(session_id: str) -> bool:
 async def purge_session_db(session_id: str) -> bool:
     """Purges patient session and all associated PII from database (DPDP Act)."""
     return await asyncio.to_thread(_purge_session_db_sync, session_id)
+
+
+def _save_prescription_sync(session_id: str, medicines: list, clinical_notes: str, follow_up_days: int = 3):
+    conn = _get_connection()
+    cursor = conn.cursor()
+    now = time.time()
+    meds_json = json.dumps(medicines)
+    cursor.execute("""
+    INSERT INTO prescriptions (session_id, medicines_json, clinical_notes, follow_up_days, created_at)
+    VALUES (?, ?, ?, ?, ?);
+    """, (session_id, meds_json, clinical_notes, follow_up_days, now))
+    cursor.execute("UPDATE sessions SET updated_at = ? WHERE id = ?;", (now, session_id))
+    conn.commit()
+    conn.close()
+    return True
+
+
+async def save_prescription(session_id: str, medicines: list, clinical_notes: str = "", follow_up_days: int = 3) -> bool:
+    """Persists doctor's prescription and clinical advice."""
+    return await asyncio.to_thread(_save_prescription_sync, session_id, medicines, clinical_notes, follow_up_days)
+
+
+def _complete_consultation_sync(session_id: str) -> bool:
+    conn = _get_connection()
+    cursor = conn.cursor()
+    now = time.time()
+    cursor.execute("""
+    UPDATE sessions SET state = 'COMPLETED', updated_at = ? WHERE id = ?;
+    """, (now, session_id))
+    conn.commit()
+    conn.close()
+    return True
+
+
+async def complete_consultation(session_id: str) -> bool:
+    """Marks patient consultation as completed / attended."""
+    return await asyncio.to_thread(_complete_consultation_sync, session_id)

@@ -44,6 +44,8 @@ export default function PatientScreen({ onLogout }) {
     readBackStatus,
     selectedTiles,
     wsConnected,
+    calledPatient,
+    clearCalledPatient,
     processPatientUtterance,
     handleReadBackConfirmation,
     handleSymptomTileSelection
@@ -59,6 +61,21 @@ export default function PatientScreen({ onLogout }) {
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeCase.messages]);
+
+  // Patient Next-Call Audio Chime & Announcement
+  useEffect(() => {
+    if (calledPatient) {
+      const isTarget =
+        calledPatient.token === activeCase.token ||
+        currentUser?.token === calledPatient.token ||
+        calledPatient.caseId === activeCase.id;
+
+      if (isTarget) {
+        const text = `टोकन नंबर ${calledPatient.token}, कृपया ${calledPatient.room} में डॉक्टर ${calledPatient.doctor} के पास आएं।`;
+        speechService.speak(text, 'hi-IN');
+      }
+    }
+  }, [calledPatient, activeCase.token, activeCase.id, currentUser?.token]);
 
   // Audio waveform animation loop
   useEffect(() => {
@@ -273,6 +290,35 @@ export default function PatientScreen({ onLogout }) {
 
       {/* Main Content Area */}
       <main className="max-w-4xl w-full mx-auto p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg flex-1">
+        {/* Next Patient Call Hospital Chime Alert Banner */}
+        {calledPatient &&
+          (calledPatient.token === activeCase.token ||
+            currentUser?.token === calledPatient.token ||
+            calledPatient.caseId === activeCase.id) && (
+            <div className="bg-routine text-on-routine p-4 rounded-2xl shadow-lg border-2 border-white/40 flex items-center justify-between gap-3 animate-bounce">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                  <Volume2 className="w-6 h-6 animate-pulse text-white" />
+                </div>
+                <div>
+                  <p className="font-devanagari text-title-md font-bold text-white">
+                    टोकन {calledPatient.token} — डॉक्टर साहब आपको बुला रहे हैं!
+                  </p>
+                  <p className="font-body text-body-sm text-white/90 font-medium">
+                    Please proceed to <strong>{calledPatient.room}</strong> ({calledPatient.doctor})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={clearCalledPatient}
+                className="px-4 py-2 rounded-xl bg-white text-routine font-bold text-xs hover:bg-white/90 shadow-xs shrink-0"
+              >
+                समझ गया (OK)
+              </button>
+            </div>
+          )}
+
         {/* 2. Consultation Progress Stepper */}
         <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs">
           <div className="grid grid-cols-3 gap-gutter-sm text-center">

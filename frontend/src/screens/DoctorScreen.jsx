@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Stethoscope,
   ShieldCheck,
@@ -19,20 +19,59 @@ import {
   X,
   Copy,
   ChevronRight,
-  ShieldAlert
+  ShieldAlert,
+  Pill,
+  Plus,
+  Trash2,
+  QrCode,
+  FileText,
+  Send,
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
 import { speechService } from '../utils/speech.js';
 
+const COMMON_OPD_MEDS = [
+  { name: 'Tab. Paracetamol 650mg', dosage: '1 tab', timing: 'TDS (8 hrly)', duration: '3 days', instruction: 'After food / खाने के बाद' },
+  { name: 'ORS Electrolyte Sachet', dosage: '1 pkt in 1L water', timing: 'As needed', duration: '2 days', instruction: 'Drink throughout day / दिनभर पिएं' },
+  { name: 'Tab. Cetirizine 10mg', dosage: '1 tab', timing: 'HS (Bedtime)', duration: '5 days', instruction: 'Night only / रात को सोने से पहले' },
+  { name: 'Tab. Pantoprazole 40mg', dosage: '1 tab', timing: 'OD (Morning)', duration: '5 days', instruction: 'Before breakfast / खाली पेट' },
+  { name: 'Syr. Cough Expectorant', dosage: '10 ml', timing: 'TDS (8 hrly)', duration: '5 days', instruction: 'With warm water / गुनगुने पानी के साथ' },
+  { name: 'Tab. Combiflam (Ibuprofen+PCM)', dosage: '1 tab', timing: 'SOS (If severe pain)', duration: '2 days', instruction: 'After food / दर्द होने पर' }
+];
+
 export default function DoctorScreen({ onLogout }) {
   const { currentUser, logout } = useAuth();
-  const { cases, activeCase, selectCase } = useSession();
+  const {
+    cases,
+    activeCase,
+    selectCase,
+    savePrescription,
+    completeConsultation,
+    callPatient
+  } = useSession();
 
   const [activePopover, setActivePopover] = useState(null);
   const [modalMode, setModalMode] = useState(null); // null | 'json' | 'print'
   const [showTranscriptDrawer, setShowTranscriptDrawer] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // Prescription Suite State
+  const [medicines, setMedicines] = useState([]);
+  const [clinicalNotes, setClinicalNotes] = useState('');
+  const [followUpDays, setFollowUpDays] = useState(3);
+  const [isPrescriptionSaved, setIsPrescriptionSaved] = useState(false);
+  const [patientCalledSuccess, setPatientCalledSuccess] = useState(false);
+
+  // Custom new medicine form
+  const [newMed, setNewMed] = useState({
+    name: '',
+    dosage: '1 tab',
+    timing: 'TDS',
+    duration: '3 days',
+    instruction: 'After food'
+  });
 
   const { soap, auditFeed, messages } = activeCase;
   const { subjective, objective, assessment, plan } = soap;
@@ -43,6 +82,45 @@ export default function DoctorScreen({ onLogout }) {
 
   const isEmergency = activeCase.triage === 'emergency';
   const isUrgent = activeCase.triage === 'urgent';
+  const isCompleted = activeCase.intakeStatus === 'ATTENDED' || activeCase.queueBadge === 'COMPLETED';
+
+  // Synchronize prescription state with active case
+  useEffect(() => {
+    if (activeCase.prescription) {
+      setMedicines(activeCase.prescription.medicines || []);
+      setClinicalNotes(activeCase.prescription.clinicalNotes || '');
+      setFollowUpDays(activeCase.prescription.followUpDays || 3);
+    } else {
+      const cc = (subjective?.chiefComplaint?.term || '').toLowerCase();
+      if (cc.includes('fever') || cc.includes('bukhar')) {
+        setMedicines([
+          { name: 'Tab. Paracetamol 650mg', dosage: '1 tab', timing: 'TDS (8 hrly)', duration: '3 days', instruction: 'After food / खाने के बाद' },
+          { name: 'ORS Electrolyte Sachet', dosage: '1 pkt in 1L water', timing: 'As needed', duration: '2 days', instruction: 'Drink throughout day' }
+        ]);
+        setClinicalNotes('Viral febrile illness. Maintain adequate oral hydration and bed rest. Sponge if temp > 102°F.');
+      } else if (cc.includes('cough') || cc.includes('khaansi')) {
+        setMedicines([
+          { name: 'Syr. Cough Expectorant', dosage: '10 ml', timing: 'TDS', duration: '5 days', instruction: 'With warm water' },
+          { name: 'Tab. Cetirizine 10mg', dosage: '1 tab', timing: 'HS (Bedtime)', duration: '5 days', instruction: 'Night only' }
+        ]);
+        setClinicalNotes('Upper respiratory bronchial congestion. Steam inhalation BD, avoid cold beverages.');
+      } else if (cc.includes('chest') || isEmergency) {
+        setMedicines([
+          { name: 'Tab. Aspirin 300mg (Dispersible)', dosage: '1 tab', timing: 'STAT', duration: '1 day', instruction: 'Dissolve in water immediately' },
+          { name: 'Tab. Clopidogrel 300mg', dosage: '1 tab', timing: 'STAT', duration: '1 day', instruction: 'Stat loading dose' }
+        ]);
+        setClinicalNotes('CRITICAL: Acute central chest tightness radiating to left arm. Shift immediately to Bay 1 for 12-Lead ECG STAT & Oxygen.');
+      } else {
+        setMedicines([
+          { name: 'Tab. Paracetamol 650mg', dosage: '1 tab', timing: 'SOS', duration: '3 days', instruction: 'After food if pain' }
+        ]);
+        setClinicalNotes('Symptomatic OPD management. Review if symptoms persist.');
+      }
+      setFollowUpDays(3);
+    }
+    setIsPrescriptionSaved(false);
+    setPatientCalledSuccess(false);
+  }, [activeCase.id, activeCase.prescription, isEmergency, subjective?.chiefComplaint?.term]);
 
   const urgencyStyles = isEmergency
     ? {
@@ -69,6 +147,63 @@ export default function DoctorScreen({ onLogout }) {
 
   const handlePlayOriginalAudio = (text) => {
     speechService.speak(text, 'hi-IN');
+  };
+
+  // Prescription Handlers
+  const handleAddCommonMed = (med) => {
+    if (!medicines.some((m) => m.name === med.name)) {
+      setMedicines((prev) => [...prev, med]);
+    }
+  };
+
+  const handleAddCustomMed = (e) => {
+    e.preventDefault();
+    if (!newMed.name.trim()) return;
+    setMedicines((prev) => [...prev, { ...newMed }]);
+    setNewMed({ name: '', dosage: '1 tab', timing: 'TDS', duration: '3 days', instruction: 'After food' });
+  };
+
+  const handleRemoveMed = (index) => {
+    setMedicines((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSavePrescription = async () => {
+    await savePrescription(activeCase.id, {
+      medicines,
+      clinicalNotes,
+      followUpDays
+    });
+    setIsPrescriptionSaved(true);
+    setTimeout(() => setIsPrescriptionSaved(false), 3000);
+  };
+
+  const handleCallCurrentPatient = () => {
+    callPatient(activeCase, doctorName, 'OPD Room #3');
+    setPatientCalledSuccess(true);
+    setTimeout(() => setPatientCalledSuccess(false), 3500);
+  };
+
+  const handleSignAndCallNext = async () => {
+    // 1. Save prescription
+    await savePrescription(activeCase.id, {
+      medicines,
+      clinicalNotes,
+      followUpDays
+    });
+
+    // 2. Identify next waiting patient
+    const currentIndex = cases.findIndex((c) => c.id === activeCase.id);
+    const nextCase =
+      cases.find((c, idx) => idx > currentIndex && c.intakeStatus !== 'ATTENDED') ||
+      cases.find((c) => c.id !== activeCase.id && c.intakeStatus !== 'ATTENDED');
+
+    // 3. Complete current consultation
+    await completeConsultation(activeCase.id, nextCase?.id);
+
+    // 4. Trigger chime and call next patient
+    if (nextCase) {
+      callPatient(nextCase, doctorName, 'OPD Room #3');
+    }
   };
 
   const jsonPayload = JSON.stringify(
@@ -101,6 +236,11 @@ export default function DoctorScreen({ onLogout }) {
           RedFlags: assessment?.redFlags
         },
         Plan: plan
+      },
+      prescription: {
+        medicines,
+        clinicalNotes,
+        followUpDays
       },
       auditHistory: auditFeed
     },
@@ -138,23 +278,23 @@ export default function DoctorScreen({ onLogout }) {
 
             {/* Doctor Profile & NMC Badge */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-label text-label-md font-bold text-on-surface">
+              <span className="font-headline text-title-md font-bold text-on-surface">
                 {doctorName}
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-routine-container text-on-routine-container border border-routine/30 text-label-sm font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>NMC Verified ✅ ({doctorReg})</span>
+              <span className="font-mono text-label-xs px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">
+                NMC: {doctorReg}
               </span>
-              <span className="hidden xl:inline text-body-sm text-on-surface-variant font-medium">
-                · {doctorCouncil} · Room #3
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-routine bg-routine-container px-2 py-0.5 rounded-full">
+                <ShieldCheck className="w-3 h-3" />
+                Verified Doctor
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-gutter-sm">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-on-surface-variant">
-              <Users className="w-3.5 h-3.5 text-primary" />
-              <span>Queue: <strong>3 Active</strong></span>
+            <div className="hidden md:flex items-center gap-2 text-label-sm text-on-surface-variant font-medium bg-surface-container-low px-3 py-1.5 rounded-full border border-outline-variant">
+              <Clock className="w-3.5 h-3.5 text-primary" />
+              <span>OPD Room #3 · Session Active</span>
             </div>
 
             <button
@@ -163,40 +303,46 @@ export default function DoctorScreen({ onLogout }) {
                 logout();
                 if (onLogout) onLogout();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant text-label-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant hover:bg-surface-container hover:text-error text-label-sm font-semibold transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>लॉग आउट</span>
+              <span>Exit</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="max-w-7xl w-full mx-auto p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-md flex-1">
-        {/* 2. Live OPD Patient Queue Strip */}
-        <div className="flex items-center gap-gutter-sm overflow-x-auto pb-1">
-          <span className="font-label text-label-sm text-on-surface-variant font-bold uppercase tracking-wider shrink-0 mr-1">
-            OPD Queue:
-          </span>
+      {/* Main Clinical Working Space */}
+      <main className="max-w-7xl mx-auto w-full px-gutter-md md:px-gutter-xl py-gutter-lg flex-1 flex flex-col gap-gutter-lg">
+        {/* 2. Patient Queue Selector Ribbon */}
+        <div className="flex items-center gap-gutter-sm overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface-variant font-label text-label-sm shrink-0 border border-outline-variant">
+            <Users className="w-4 h-4 text-primary" />
+            <span className="font-bold">OPD Queue:</span>
+          </div>
+
           {cases.map((c) => {
-            const isActive = c.id === activeCase.id;
+            const isSelected = c.id === activeCase.id;
             const isEmg = c.triage === 'emergency';
             const isUrg = c.triage === 'urgent';
+            const isAttended = c.intakeStatus === 'ATTENDED' || c.queueBadge === 'COMPLETED';
+
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => selectCase(c.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border transition-all shrink-0 ${
-                  isActive
-                    ? 'bg-surface-container-lowest border-primary shadow-sm ring-1 ring-primary'
-                    : 'bg-surface-container-low border-outline-variant hover:border-primary/50'
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl font-label text-label-sm shrink-0 border transition-all ${
+                  isSelected
+                    ? 'bg-primary-container border-primary text-on-primary-container shadow-xs ring-1 ring-primary'
+                    : isAttended
+                    ? 'bg-surface-container-lowest border-outline-variant/60 text-outline line-through hover:bg-surface-container-low'
+                    : 'bg-surface-container-lowest border-outline-variant text-on-surface hover:border-primary/50 hover:bg-surface-container-low'
                 }`}
               >
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
-                    isEmg ? 'bg-emergency animate-pulse' : isUrg ? 'bg-urgent' : 'bg-routine'
+                    isEmg ? 'bg-emergency animate-ping' : isUrg ? 'bg-urgent' : isAttended ? 'bg-outline' : 'bg-routine'
                   }`}
                 />
                 <span className="font-label text-label-md font-bold text-on-surface">
@@ -204,7 +350,9 @@ export default function DoctorScreen({ onLogout }) {
                 </span>
                 <span
                   className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                    isEmg
+                    isAttended
+                      ? 'bg-surface-container text-outline no-underline'
+                      : isEmg
                       ? 'bg-emergency-container text-on-emergency-container font-bold'
                       : isUrg
                       ? 'bg-urgent-container text-on-urgent-container'
@@ -230,7 +378,9 @@ export default function DoctorScreen({ onLogout }) {
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full font-label text-label-sm font-bold ${
-                  isEmergency
+                  isCompleted
+                    ? 'bg-surface-container text-outline'
+                    : isEmergency
                     ? 'bg-emergency text-on-emergency animate-pulse'
                     : 'bg-routine-container text-on-routine-container border border-routine/30'
                 }`}
@@ -245,6 +395,21 @@ export default function DoctorScreen({ onLogout }) {
           </div>
 
           <div className="flex items-center gap-gutter-sm flex-wrap">
+            {/* Chime Call Button */}
+            <button
+              type="button"
+              onClick={handleCallCurrentPatient}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-label text-label-md font-bold transition-all shadow-xs ${
+                patientCalledSuccess
+                  ? 'bg-routine text-on-routine border-routine'
+                  : 'bg-primary-container border-primary/40 text-on-primary-container hover:bg-primary hover:text-on-primary'
+              }`}
+              title="Broadcasts patient chime announcement on kiosk"
+            >
+              <Volume2 className={`w-4 h-4 ${patientCalledSuccess ? 'animate-bounce' : ''}`} />
+              <span>{patientCalledSuccess ? 'Calling Token on Kiosk...' : 'Call Patient Chime'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setShowTranscriptDrawer((p) => !p)}
@@ -257,6 +422,7 @@ export default function DoctorScreen({ onLogout }) {
               <MessageSquare className="w-4 h-4" />
               <span>Transcript ({messages.length})</span>
             </button>
+
             <button
               type="button"
               onClick={() => setModalMode('json')}
@@ -265,13 +431,14 @@ export default function DoctorScreen({ onLogout }) {
               <FileJson className="w-4 h-4 text-primary" />
               <span>Export JSON</span>
             </button>
+
             <button
               type="button"
               onClick={() => setModalMode('print')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low font-label text-label-md transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label text-label-md font-bold hover:bg-on-primary-container transition-colors shadow-xs"
             >
-              <Printer className="w-4 h-4 text-primary" />
-              <span>Print/PDF</span>
+              <Printer className="w-4 h-4" />
+              <span>Print OPD Slip</span>
             </button>
           </div>
         </div>
@@ -289,164 +456,150 @@ export default function DoctorScreen({ onLogout }) {
           </p>
         </div>
 
-        {/* 5. Main Clinical Workspace Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
-          {/* Left Column (65%): Live Structured S-O-A-P Card */}
+        {/* 5. Clinical Dashboard 2-Column Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+          {/* Left Column (65%): 4-Quadrant Clinical SOAP Card + Prescription Suite */}
           <div className="lg:col-span-8 flex flex-col gap-gutter-md">
-            <article className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-lg shadow-xs flex flex-col gap-gutter-lg">
+            {/* The 4-Quadrant SOAP Note Card */}
+            <article className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-lg md:p-gutter-xl shadow-2xs flex flex-col gap-gutter-lg">
               <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-5 h-5 text-primary" />
-                  <h3 className="font-title text-title-lg font-bold text-on-surface">
-                    Live Structured SOAP Summary
+                  <h3 className="font-headline text-title-lg text-on-surface font-bold">
+                    Structured Clinical SOAP Note
                   </h3>
                 </div>
-                <span className="text-body-sm text-on-surface-variant">
-                  Click any clinical term to view patient verbatim word
+                <span className="font-mono text-label-xs text-outline bg-surface-container-low px-2 py-0.5 rounded border border-outline-variant">
+                  ICD-10 / ABDM Standard
                 </span>
               </div>
 
               {/* S — Subjective */}
-              <div className="flex flex-col gap-gutter-xs">
-                <h4 className="font-label text-label-md text-primary uppercase tracking-wider font-bold">
-                  S — Subjective
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
-                  {/* Chief Complaint */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-label text-label-md text-primary uppercase tracking-wider font-bold">
+                    S — Subjective
+                  </h4>
+                  <span className="text-body-sm text-outline italic">
+                    Click blue chip for Hindi verbatim quote
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  {/* Chief Complaint Chip */}
+                  <div className="relative bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
+                    <span className="font-label text-label-sm text-on-surface-variant block mb-1">
                       Chief Complaint
                     </span>
-                    <span className="relative inline-block">
-                      <button
-                        type="button"
-                        onClick={() => setActivePopover(activePopover === 'cc' ? null : 'cc')}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-container text-on-primary-container border border-primary/20 hover:border-primary font-label text-label-md font-semibold transition-colors"
-                      >
-                        <span>{subjective?.chiefComplaint?.term}</span>
-                        <Info className="w-3.5 h-3.5 text-primary" />
-                      </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivePopover(activePopover === 'cc' ? null : 'cc')
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-headline text-title-sm font-bold border border-primary/30 hover:border-primary transition-all text-left"
+                    >
+                      <span>{subjective?.chiefComplaint?.term}</span>
+                      <Info className="w-3.5 h-3.5 shrink-0" />
+                    </button>
 
-                      {activePopover === 'cc' && (
-                        <div className="absolute left-0 top-full mt-2 z-50 w-80 bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xl animate-bubble">
-                          <div className="flex items-center justify-between pb-1.5 border-b border-outline-variant/60 mb-2">
-                            <span className="font-label text-label-xs font-bold text-primary uppercase tracking-wider">
-                              Patient Verbatim Audio
-                            </span>
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-routine-container text-on-routine-container font-semibold">
-                              {subjective?.chiefComplaint?.confidence}
-                            </span>
-                          </div>
-                          <p className="font-devanagari text-title-sm text-on-surface font-semibold mb-1">
-                            &ldquo;{subjective?.chiefComplaint?.verbatimHi}&rdquo;
-                          </p>
-                          <p className="font-body text-body-sm text-on-surface-variant italic mb-2">
-                            {subjective?.chiefComplaint?.verbatimEn}
-                          </p>
-                          <div className="flex items-center justify-between pt-1 border-t border-outline-variant/40">
-                            <button
-                              type="button"
-                              onClick={() => handlePlayOriginalAudio(subjective?.chiefComplaint?.verbatimHi)}
-                              className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline font-semibold"
-                            >
-                              <Volume2 className="w-3.5 h-3.5" />
-                              <span>Listen snippet</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActivePopover(null)}
-                              className="px-2 py-1 rounded bg-surface-container-low text-label-sm font-semibold"
-                            >
-                              Dismiss
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </span>
-                  </div>
-
-                  {/* Duration */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
-                      Duration
-                    </span>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-label text-label-md font-bold text-on-surface">
-                        {subjective?.duration}
-                      </span>
-                      {subjective?.durationBadge && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-urgent-container text-on-urgent-container font-label text-label-sm font-semibold border border-urgent/30">
-                          {subjective.durationBadge}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Severity */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
-                      Severity
-                    </span>
-                    <span className="font-label text-label-md font-medium text-on-surface">
-                      {subjective?.severity}
-                    </span>
-                  </div>
-
-                  {/* Associated Symptoms */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
-                      Associated Symptoms
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {subjective?.associatedSymptoms?.map((sym, idx) => (
-                        <span key={idx} className="relative inline-block">
+                    {activePopover === 'cc' && (
+                      <div className="absolute z-30 left-0 top-full mt-2 w-80 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md shadow-xl animate-bubble">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-label text-label-xs uppercase font-bold text-primary">
+                            Verbatim Patient Audio Quote
+                          </span>
                           <button
                             type="button"
-                            onClick={() => setActivePopover(activePopover === 'sym-' + idx ? null : 'sym-' + idx)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-low border border-outline-variant hover:border-primary text-label-sm font-medium text-on-surface"
+                            onClick={() => setActivePopover(null)}
+                            className="text-on-surface-variant hover:text-on-surface"
                           >
-                            <span>{sym.term}</span>
-                            <Info className="w-3 h-3 text-outline" />
+                            <X className="w-3.5 h-3.5" />
                           </button>
-                          {activePopover === 'sym-' + idx && (
-                            <div className="absolute left-0 top-full mt-2 z-50 w-72 bg-surface-container-lowest border border-outline-variant rounded-xl p-3 shadow-xl animate-bubble">
-                              <p className="font-devanagari text-body-md font-semibold text-on-surface mb-1">
-                                &ldquo;{sym.verbatimHi}&rdquo;
-                              </p>
-                              <p className="text-body-sm text-on-surface-variant italic mb-2">
-                                {sym.verbatimEn}
-                              </p>
-                              <div className="flex justify-between items-center pt-1 border-t border-outline-variant/40">
-                                <span className="text-[11px] text-outline">{sym.confidence}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setActivePopover(null)}
-                                  className="text-label-sm text-primary font-semibold"
-                                >
-                                  Close
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </span>
-                      ))}
-                    </div>
+                        </div>
+                        <p className="font-devanagari text-devanagari-md font-medium text-on-surface mb-1 leading-relaxed">
+                          &ldquo;{subjective?.chiefComplaint?.verbatimHi}&rdquo;
+                        </p>
+                        <p className="font-body text-body-sm text-on-surface-variant italic mb-3">
+                          &ldquo;{subjective?.chiefComplaint?.verbatimEn}&rdquo;
+                        </p>
+                        <div className="flex items-center justify-between pt-2 border-t border-outline-variant text-label-sm text-outline">
+                          <span>{subjective?.chiefComplaint?.confidence}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handlePlayOriginalAudio(
+                                subjective?.chiefComplaint?.verbatimHi
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-primary font-bold hover:underline"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>Play Audio</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Medications */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
-                      Medications Reported
+                  {/* Duration & Audit Tag */}
+                  <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60 flex flex-col justify-between">
+                    <div>
+                      <span className="font-label text-label-sm text-on-surface-variant block mb-1">
+                        Duration
+                      </span>
+                      <span className="font-headline text-title-md font-bold text-on-surface">
+                        {subjective?.duration}
+                      </span>
+                    </div>
+                    {subjective?.durationBadge && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-urgent bg-urgent-container px-2 py-0.5 rounded-full mt-2 w-fit">
+                        <History className="w-3 h-3" />
+                        {subjective?.durationBadge}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Associated Symptoms */}
+                <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
+                  <span className="font-label text-label-sm text-on-surface-variant block mb-2 font-medium">
+                    Associated Symptoms & Clinical Observations
+                  </span>
+                  <div className="flex flex-wrap gap-gutter-sm">
+                    {subjective?.associatedSymptoms?.map((sym, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setActivePopover(
+                            activePopover === `sym-${idx}` ? null : `sym-${idx}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-sm font-semibold hover:border-primary/50 transition-colors"
+                      >
+                        <span>{sym.term}</span>
+                        <span className="text-xs text-outline italic">
+                          ({sym.hinglish})
+                        </span>
+                        <Info className="w-3 h-3 text-primary shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Medications & Drug Allergies */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
+                    <span className="font-label text-label-sm text-on-surface-variant block mb-1">
+                      Reported Medications
                     </span>
                     <span className="font-body text-body-sm text-on-surface font-medium">
                       {subjective?.medications?.term}
                     </span>
                   </div>
-
-                  {/* Allergies */}
-                  <div>
-                    <span className="block font-label text-label-sm text-on-surface-variant mb-1 font-semibold">
-                      Known Allergies
+                  <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
+                    <span className="font-label text-label-sm text-on-surface-variant block mb-1">
+                      Known Drug Allergies
                     </span>
                     <span className="font-body text-body-sm text-on-surface font-medium">
                       {subjective?.allergies?.term}
@@ -512,40 +665,225 @@ export default function DoctorScreen({ onLogout }) {
                 </div>
               </div>
             </article>
+
+            {/* 6. Physician Prescription (Rx) & Orders Suite */}
+            <article className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-lg md:p-gutter-xl shadow-2xs flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-lg font-serif">
+                    ℞
+                  </div>
+                  <div>
+                    <h3 className="font-headline text-title-lg text-on-surface font-bold">
+                      Physician Prescription & Clinical Orders
+                    </h3>
+                    <p className="font-body text-xs text-on-surface-variant">
+                      Formulate digital prescriptions and clinical advice for pharmacy dispensing
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {isPrescriptionSaved && (
+                    <span className="inline-flex items-center gap-1 text-routine font-bold text-label-sm bg-routine-container px-2.5 py-1 rounded-full animate-bubble">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Saved in SQLite
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSavePrescription}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant hover:bg-surface-container font-label text-label-sm font-semibold transition-colors"
+                  >
+                    Save Rx
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Add Common Indian OPD Medicines */}
+              <div>
+                <span className="font-label text-label-xs uppercase font-bold text-outline block mb-2">
+                  Quick Add Common OPD Medicines:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {COMMON_OPD_MEDS.map((med, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => handleAddCommonMed(med)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-primary-container hover:text-on-primary-container text-xs font-semibold text-on-surface border border-outline-variant transition-colors"
+                    >
+                      <Plus className="w-3 h-3 text-primary" />
+                      <span>{med.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Prescribed Medicines Table */}
+              <div className="border border-outline-variant rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-surface-container-low text-on-surface-variant uppercase font-bold text-[11px] border-b border-outline-variant">
+                    <tr>
+                      <th className="py-2.5 px-3">#</th>
+                      <th className="py-2.5 px-3">Medicine Name</th>
+                      <th className="py-2.5 px-3">Dosage</th>
+                      <th className="py-2.5 px-3">Frequency</th>
+                      <th className="py-2.5 px-3">Duration</th>
+                      <th className="py-2.5 px-3">Instructions</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant/60 font-body">
+                    {medicines.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-4 text-center text-outline italic">
+                          No medicines added yet. Use quick-add chips above or add custom medicine below.
+                        </td>
+                      </tr>
+                    ) : (
+                      medicines.map((m, idx) => (
+                        <tr key={idx} className="hover:bg-surface-container-low/40">
+                          <td className="py-2.5 px-3 font-mono font-bold text-outline">{idx + 1}</td>
+                          <td className="py-2.5 px-3 font-bold text-on-surface">{m.name}</td>
+                          <td className="py-2.5 px-3">{m.dosage}</td>
+                          <td className="py-2.5 px-3 font-semibold text-primary">{m.timing}</td>
+                          <td className="py-2.5 px-3">{m.duration}</td>
+                          <td className="py-2.5 px-3 text-on-surface-variant italic">{m.instruction}</td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMed(idx)}
+                              className="text-error hover:opacity-80 p-1"
+                              title="Remove Medicine"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Custom Add Medicine Inline Form */}
+              <form onSubmit={handleAddCustomMed} className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-surface-container-low/50 p-2.5 rounded-xl border border-outline-variant">
+                <input
+                  type="text"
+                  placeholder="e.g. Tab. Azithromycin 500mg"
+                  value={newMed.name}
+                  onChange={(e) => setNewMed({ ...newMed, name: e.target.value })}
+                  className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                />
+                <input
+                  type="text"
+                  placeholder="1 tab / 10ml"
+                  value={newMed.dosage}
+                  onChange={(e) => setNewMed({ ...newMed, dosage: e.target.value })}
+                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                />
+                <select
+                  value={newMed.timing}
+                  onChange={(e) => setNewMed({ ...newMed, timing: e.target.value })}
+                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                >
+                  <option value="OD (Once daily)">OD (Once daily)</option>
+                  <option value="BD (Twice daily)">BD (Twice daily)</option>
+                  <option value="TDS (Thrice daily)">TDS (Thrice daily)</option>
+                  <option value="HS (Bedtime)">HS (Bedtime)</option>
+                  <option value="SOS (If needed)">SOS (If needed)</option>
+                  <option value="STAT (Immediately)">STAT (Immediately)</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="3 days"
+                  value={newMed.duration}
+                  onChange={(e) => setNewMed({ ...newMed, duration: e.target.value })}
+                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-primary text-on-primary font-bold text-xs hover:bg-on-primary-container transition-colors shadow-2xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Rx</span>
+                </button>
+              </form>
+
+              {/* Doctor Notes & Follow-Up Advice */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                <div className="sm:col-span-2 flex flex-col gap-1">
+                  <label className="font-label text-label-xs uppercase font-bold text-outline">
+                    Clinical Advice / Doctor Notes (मरीज के लिए सलाह)
+                  </label>
+                  <textarea
+                    rows="2"
+                    value={clinicalNotes}
+                    onChange={(e) => setClinicalNotes(e.target.value)}
+                    placeholder="e.g. Plenty of fluids, avoid cold foods, light diet, rest."
+                    className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex flex-col justify-between gap-1">
+                  <div>
+                    <label className="font-label text-label-xs uppercase font-bold text-outline block mb-1">
+                      Follow-Up Timeline (पुनः परामर्श)
+                    </label>
+                    <select
+                      value={followUpDays}
+                      onChange={(e) => setFollowUpDays(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface focus:outline-primary"
+                    >
+                      <option value={2}>After 2 Days (48 Hours)</option>
+                      <option value={3}>After 3 Days (Standard OPD)</option>
+                      <option value={5}>After 5 Days (Post-Antibiotic)</option>
+                      <option value={7}>After 1 Week</option>
+                      <option value={0}>SOS Only (If warning signs appear)</option>
+                    </select>
+                  </div>
+
+                  {/* Sign & Call Next Patient Button */}
+                  <button
+                    type="button"
+                    onClick={handleSignAndCallNext}
+                    className="w-full py-2.5 px-3 rounded-xl bg-routine text-on-routine font-label text-label-sm font-bold hover:opacity-95 active:scale-98 transition-all shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Sign & Call Next Patient</span>
+                  </button>
+                </div>
+              </div>
+            </article>
           </div>
 
           {/* Right Column (35%): Audit Feed & Live Voice Transcript Drawer */}
           <div className="lg:col-span-4 flex flex-col gap-gutter-md">
             {/* Self-Correction Audit Feed */}
             <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs">
-              <div className="flex items-center justify-between mb-gutter-sm">
+              <div className="flex items-center justify-between mb-gutter-sm pb-1 border-b border-outline-variant/60">
                 <h3 className="font-label text-label-md text-on-surface font-bold flex items-center gap-1.5">
                   <History className="w-4 h-4 text-primary" />
-                  <span>Self-Correction Audit Feed</span>
+                  <span>Clinical Audit Feed</span>
                 </h3>
-                <span className="font-body text-body-sm text-outline tabular-nums">
-                  {auditFeed.length} updates
+                <span className="font-mono text-label-xs bg-surface-container text-outline px-2 py-0.5 rounded">
+                  {auditFeed.length} Diffs
                 </span>
               </div>
 
-              <div className="flex flex-col gap-gutter-sm">
-                {auditFeed.map((item) => (
+              <div className="flex flex-col gap-gutter-sm max-h-56 overflow-y-auto pr-1">
+                {auditFeed.map((a) => (
                   <div
-                    key={item.id}
-                    className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-body-sm flex flex-col gap-0.5"
+                    key={a.id}
+                    className="p-2.5 rounded-xl bg-surface-container-low/60 border border-outline-variant/60 text-xs flex flex-col gap-0.5"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-label-sm text-on-surface font-bold">
-                        {item.field}
-                      </span>
-                      <span className="font-mono text-xs text-outline">{item.time}</span>
+                    <div className="flex items-center justify-between font-mono text-[10px] text-outline">
+                      <span className="font-bold text-on-surface">{a.field}</span>
+                      <span>{a.time}</span>
                     </div>
-                    <span className="font-mono text-sm text-primary font-bold">
-                      {item.change}
-                    </span>
-                    <span className="text-body-xs text-on-surface-variant">
-                      · {item.reason}
-                    </span>
+                    <p className="font-semibold text-primary">{a.change}</p>
+                    <p className="text-on-surface-variant italic mt-0.5">{a.reason}</p>
                   </div>
                 ))}
               </div>
@@ -575,7 +913,7 @@ export default function DoctorScreen({ onLogout }) {
                       {m.hi}
                     </p>
                     <p className="font-body text-xs text-on-surface-variant italic mt-1">
-                      {m.en}
+                      {m.en || m.hinglish}
                     </p>
                   </div>
                 ))}
@@ -601,12 +939,12 @@ export default function DoctorScreen({ onLogout }) {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-xs flex items-center justify-center p-gutter-lg animate-bubble"
+          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-xs flex items-center justify-center p-gutter-sm md:p-gutter-lg animate-bubble"
         >
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-xl w-full p-gutter-xl shadow-2xl flex flex-col gap-gutter-md max-h-[90vh]">
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-3xl w-full p-gutter-lg md:p-gutter-xl shadow-2xl flex flex-col gap-gutter-md max-h-[92vh]">
+            <div className="flex items-center justify-between pb-2 border-b border-outline-variant print:hidden">
               <h3 className="font-headline text-title-lg text-on-surface font-bold">
-                {modalMode === 'json' ? 'Clinical JSON (ABDM / FHIR Format)' : 'OPD Case Summary Printout'}
+                {modalMode === 'json' ? 'Clinical JSON (ABDM / FHIR Standard)' : 'Government Hospital OPD Slip (बहिःरंग रोगी पर्ची)'}
               </h3>
               <button
                 type="button"
@@ -619,12 +957,12 @@ export default function DoctorScreen({ onLogout }) {
 
             {modalMode === 'json' ? (
               <div className="flex flex-col gap-3">
-                <pre className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-md text-xs font-mono overflow-x-auto max-h-80 text-on-surface leading-relaxed">
+                <pre className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-md text-xs font-mono overflow-x-auto max-h-96 text-on-surface leading-relaxed">
                   {jsonPayload}
                 </pre>
                 <div className="flex items-center justify-between">
                   <span className="text-body-sm text-on-surface-variant">
-                    Ready for EHR / Hospital Information System write-back
+                    Ready for EHR / ABDM Hospital Information System write-back
                   </span>
                   <button
                     type="button"
@@ -637,26 +975,150 @@ export default function DoctorScreen({ onLogout }) {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
-                <div className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-md text-body-md text-on-surface flex flex-col gap-2">
-                  <div className="border-b border-outline-variant pb-2">
-                    <p className="font-bold text-title-md">{doctorName} · {doctorReg}</p>
-                    <p className="text-body-sm text-on-surface-variant">{doctorCouncil} · OPD Room #3</p>
+              /* Authentic Indian Government Hospital OPD Consultation & Prescription Slip */
+              <div className="flex flex-col gap-4 overflow-y-auto">
+                <div id="opd-print-slip" className="bg-white text-slate-900 p-6 rounded-xl border border-slate-300 font-sans shadow-xs flex flex-col gap-4 text-xs">
+                  {/* Hospital Header Banner */}
+                  <div className="border-b-2 border-slate-900 pb-3 text-center flex flex-col items-center">
+                    <span className="text-2xl mb-1">🏛️</span>
+                    <h2 className="font-extrabold text-base uppercase tracking-wide text-slate-900">
+                      राजकीय जिला चिकित्सालय, जयपुर (चिकित्सा एवं स्वास्थ्य विभाग, राजस्थान)
+                    </h2>
+                    <h3 className="font-bold text-sm tracking-wide text-slate-700">
+                      DISTRICT HOSPITAL JAIPUR · OUTPATIENT DEPARTMENT (OPD)
+                    </h3>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      NABH Accredited · Ayushman Bharat Digital Mission (ABDM) Facility ID: RJ-JPR-DH03
+                    </p>
+                    <div className="mt-2 bg-slate-900 text-white font-bold text-[11px] px-3 py-0.5 rounded-full uppercase tracking-wider">
+                      OPD Clinical Consultation & Prescription Slip / परामर्श पर्ची
+                    </div>
                   </div>
-                  <p><strong>Patient:</strong> {activeCase.name}, {activeCase.ageSex} ({activeCase.token})</p>
-                  <p><strong>Chief Complaint:</strong> {subjective?.chiefComplaint?.term} [{subjective?.chiefComplaint?.hinglish}]</p>
-                  <p><strong>Duration:</strong> {subjective?.duration} ({subjective?.durationBadge})</p>
-                  <p><strong>Triage Assessment:</strong> {assessment?.triageLevel}</p>
-                  <p><strong>Plan:</strong> {plan}</p>
+
+                  {/* Patient & Doctor Demographics Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">OPD Token / पर्ची सं.:</span>
+                      <strong className="text-slate-900 text-sm font-mono">{activeCase.token}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Patient Name / नाम:</span>
+                      <strong className="text-slate-900">{activeCase.name}</strong> ({activeCase.ageSex})
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Contact / मो.:</span>
+                      <span className="text-slate-800 font-mono">{activeCase.mobile}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Consultation Date:</span>
+                      <span className="text-slate-800">{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Doctor / चिकित्सक:</span>
+                      <strong className="text-slate-900">{doctorName}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Council Reg / पंजीकरण:</span>
+                      <span className="text-slate-800 font-mono">{doctorReg}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">OPD Room / कक्ष:</span>
+                      <strong className="text-slate-900">Room #3 (General Medicine)</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Triage Priority:</span>
+                      <strong className={isEmergency ? 'text-red-700 font-bold' : 'text-emerald-700'}>
+                        {activeCase.triageTitle || 'Routine Queue'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Clinical Intake Summary */}
+                  <div className="border border-slate-200 rounded-lg p-2.5 bg-slate-50/50">
+                    <span className="text-slate-700 uppercase font-bold text-[10px] tracking-wider block mb-1">
+                      Clinical Intake Findings (रोगी द्वारा बताए गए मुख्य लक्षण):
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <p><strong>Chief Complaint:</strong> {subjective?.chiefComplaint?.term} ({subjective?.duration})</p>
+                      <p><strong>Severity:</strong> {subjective?.severity || 'Moderate'}</p>
+                      <p><strong>Associated Symptoms:</strong> {subjective?.associatedSymptoms?.map(s => s.term).join(', ') || 'None'}</p>
+                      <p><strong>Drug Allergies:</strong> <span className="text-red-700 font-bold">{subjective?.allergies?.term || 'No known allergies'}</span></p>
+                    </div>
+                  </div>
+
+                  {/* ℞ Prescription Table */}
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span className="font-serif font-extrabold text-xl text-slate-900">℞</span>
+                      <span className="uppercase font-bold text-xs text-slate-800 tracking-wider">
+                        Prescription (औषधि परामर्श):
+                      </span>
+                    </div>
+                    <table className="w-full border-collapse border border-slate-300 text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 text-[11px]">
+                          <th className="border border-slate-300 p-1.5 w-8 text-center">#</th>
+                          <th className="border border-slate-300 p-1.5">Medicine Name</th>
+                          <th className="border border-slate-300 p-1.5">Dosage</th>
+                          <th className="border border-slate-300 p-1.5">Timings / Frequency</th>
+                          <th className="border border-slate-300 p-1.5">Duration</th>
+                          <th className="border border-slate-300 p-1.5">Instructions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {medicines.map((m, i) => (
+                          <tr key={i} className="border-b border-slate-200">
+                            <td className="border border-slate-300 p-1.5 text-center font-bold font-mono">{i + 1}</td>
+                            <td className="border border-slate-300 p-1.5 font-bold text-slate-900">{m.name}</td>
+                            <td className="border border-slate-300 p-1.5">{m.dosage}</td>
+                            <td className="border border-slate-300 p-1.5 font-semibold text-slate-800">{m.timing}</td>
+                            <td className="border border-slate-300 p-1.5">{m.duration}</td>
+                            <td className="border border-slate-300 p-1.5 italic text-slate-600">{m.instruction}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Doctor Notes & Follow-Up */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200 pt-3">
+                    <div>
+                      <span className="text-slate-600 uppercase font-bold text-[10px] block mb-0.5">
+                        Advice & Diet / सामान्य परामर्श:
+                      </span>
+                      <p className="text-slate-800 italic leading-relaxed">
+                        &bull; {clinicalNotes || 'Maintain adequate oral hydration. Soft digestible diet.'}
+                      </p>
+                      <p className="text-slate-800 font-semibold mt-1">
+                        &bull; Follow-Up: Review after {followUpDays > 0 ? `${followUpDays} days` : 'SOS'} or report immediately if warning signs develop.
+                      </p>
+                    </div>
+
+                    {/* Doctor Digital Stamp Signature */}
+                    <div className="flex flex-col items-end justify-end text-right">
+                      <div className="border border-slate-300 p-2 rounded bg-slate-50/80 text-center w-56">
+                        <span className="text-[10px] text-emerald-800 font-bold block">✓ DIGITALLY SIGNED & VERIFIED</span>
+                        <p className="font-bold text-slate-900 text-xs mt-0.5">{doctorName}</p>
+                        <p className="text-[10px] text-slate-600 font-mono">Reg. No: {doctorReg}</p>
+                        <p className="text-[9px] text-slate-500 font-mono">{new Date().toLocaleString()}</p>
+                      </div>
+                      <span className="text-[9px] text-slate-400 mt-1">Authorized for Jan Aushadhi & Govt. Pharmacy dispensing</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-end">
+
+                {/* Print Action Bar */}
+                <div className="flex items-center justify-between pt-2 border-t border-outline-variant print:hidden">
+                  <span className="text-xs text-on-surface-variant font-medium">
+                    Tip: Use system print dialog to save as PDF or print on OPD letterhead.
+                  </span>
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-label text-label-md font-bold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-label text-label-md font-bold hover:bg-on-primary-container shadow-sm"
                   >
                     <Printer className="w-4 h-4" />
-                    <span>Print Document</span>
+                    <span>Print Slip / Save PDF</span>
                   </button>
                 </div>
               </div>

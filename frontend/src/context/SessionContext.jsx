@@ -350,6 +350,7 @@ export function SessionProvider({ children }) {
   const [selectedTiles, setSelectedTiles] = useState(["bukhar", "sar_dard"]);
   const [syncChannel, setSyncChannel] = useState(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [calledPatient, setCalledPatient] = useState(null);
 
   const wsClientRef = useRef(null);
   const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0];
@@ -403,6 +404,25 @@ export function SessionProvider({ children }) {
           setReadBackStatus(payload.status);
         } else if (type === "ADD_TILE") {
           setSelectedTiles((prev) => [...new Set([...prev, payload.tileId])]);
+        } else if (type === "SAVE_PRESCRIPTION") {
+          setCases((prev) =>
+            prev.map((c) =>
+              c.id === payload.caseId ? { ...c, prescription: payload.prescription } : c
+            )
+          );
+        } else if (type === "COMPLETE_CONSULTATION") {
+          setCases((prev) =>
+            prev.map((c) =>
+              c.id === payload.caseId
+                ? { ...c, intakeStatus: "ATTENDED", queueBadge: "COMPLETED" }
+                : c
+            )
+          );
+          if (payload.nextCaseId) {
+            setActiveCaseId(payload.nextCaseId);
+          }
+        } else if (type === "CALL_PATIENT") {
+          setCalledPatient(payload);
         }
       };
       setSyncChannel(channel);
@@ -447,6 +467,88 @@ export function SessionProvider({ children }) {
       payload: { tileId }
     });
   }, [syncChannel]);
+
+  const savePrescription = useCallback(async (caseId, prescriptionData) => {
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? {
+              ...c,
+              prescription: prescriptionData
+            }
+          : c
+      )
+    );
+
+    syncChannel?.postMessage({
+      type: "SAVE_PRESCRIPTION",
+      payload: { caseId, prescription: prescriptionData }
+    });
+
+    try {
+      await fetch(`http://localhost:8000/api/sessions/${caseId}/prescription`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          medicines: prescriptionData.medicines || [],
+          clinical_notes: prescriptionData.clinicalNotes || "",
+          follow_up_days: prescriptionData.followUpDays || 3
+        })
+      });
+    } catch (e) {
+      console.warn("Backend prescription persist fallback:", e);
+    }
+  }, [syncChannel]);
+
+  const completeConsultation = useCallback(async (caseId, nextCaseId = null) => {
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? {
+              ...c,
+              intakeStatus: "ATTENDED",
+              queueBadge: "COMPLETED"
+            }
+          : c
+      )
+    );
+
+    syncChannel?.postMessage({
+      type: "COMPLETE_CONSULTATION",
+      payload: { caseId, nextCaseId }
+    });
+
+    try {
+      await fetch(`http://localhost:8000/api/sessions/${caseId}/complete`, {
+        method: "POST"
+      });
+    } catch (e) {
+      console.warn("Backend completion persist fallback:", e);
+    }
+
+    if (nextCaseId) {
+      setActiveCaseId(nextCaseId);
+    }
+  }, [syncChannel]);
+
+  const callPatient = useCallback((patientCase, doctorName = "Dr. Rajesh Mehta", room = "OPD Room #3") => {
+    const payload = {
+      caseId: patientCase.id,
+      token: patientCase.token,
+      name: patientCase.name,
+      doctor: doctorName,
+      room: room
+    };
+    setCalledPatient(payload);
+    syncChannel?.postMessage({
+      type: "CALL_PATIENT",
+      payload
+    });
+  }, [syncChannel]);
+
+  const clearCalledPatient = useCallback(() => {
+    setCalledPatient(null);
+  }, []);
 
   // Connect to FastAPI WebSocket for the active case
   useEffect(() => {
@@ -848,6 +950,11 @@ export function SessionProvider({ children }) {
         selectedTiles,
         addTile,
         wsConnected,
+        calledPatient,
+        clearCalledPatient,
+        savePrescription,
+        completeConsultation,
+        callPatient,
         processPatientUtterance,
         handleReadBackConfirmation,
         handleSymptomTileSelection

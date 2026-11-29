@@ -90,3 +90,49 @@ def test_api_sessions_endpoints():
     # 3. 404 for non-existent session
     resp_404 = client.get("/api/sessions/non-existent-id-000")
     assert resp_404.status_code == 404
+
+
+def test_prescription_and_completion_flow():
+    """Verifies prescription saving and consultation completion endpoints."""
+    # 1. Save Prescription for OPD-104
+    payload = {
+        "medicines": [
+            {
+                "name": "Tab. Paracetamol 500mg",
+                "dosage": "1 tab",
+                "frequency": "TDS (Thrice daily)",
+                "duration": "3 days",
+                "instructions": "After food"
+            },
+            {
+                "name": "ORS Sachet",
+                "dosage": "1 packet in 1L water",
+                "frequency": "As needed",
+                "duration": "2 days",
+                "instructions": "Drink frequently"
+            }
+        ],
+        "clinical_notes": "Viral febrile illness. Maintain good hydration.",
+        "follow_up_days": 3
+    }
+    rx_resp = client.post("/api/sessions/OPD-104/prescription", json=payload)
+    assert rx_resp.status_code == 200
+    assert rx_resp.json()["status"] == "saved"
+
+    # 2. Verify prescription is returned in session detail
+    detail_resp = client.get("/api/sessions/OPD-104")
+    assert detail_resp.status_code == 200
+    detail = detail_resp.json()
+    assert detail["prescription"] is not None
+    assert len(detail["prescription"]["medicines"]) == 2
+    assert detail["prescription"]["medicines"][0]["name"] == "Tab. Paracetamol 500mg"
+
+    # 3. Complete Consultation
+    comp_resp = client.post("/api/sessions/OPD-104/complete")
+    assert comp_resp.status_code == 200
+    assert comp_resp.json()["status"] == "completed"
+
+    # 4. Verify completed status
+    detail_after = client.get("/api/sessions/OPD-104").json()
+    assert detail_after["intakeStatus"] == "ATTENDED"
+    assert detail_after["queueBadge"] == "COMPLETED"

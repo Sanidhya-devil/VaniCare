@@ -54,6 +54,12 @@ class CreateSessionRequest(BaseModel):
     language_pref: Optional[str] = "hi"
 
 
+class PrescriptionRequest(BaseModel):
+    medicines: list = []
+    clinical_notes: Optional[str] = ""
+    follow_up_days: Optional[int] = 3
+
+
 @app.get("/health")
 async def health_check():
     """System health check and RAM session metrics."""
@@ -176,6 +182,28 @@ async def delete_persisted_session(session_id: str):
         "session_id": session_id,
         "deleted_from_db": success
     }
+
+
+@app.post("/api/sessions/{session_id}/prescription")
+async def save_prescription_endpoint(session_id: str, req: PrescriptionRequest):
+    """Saves doctor's prescription and clinical advice."""
+    success = await database.save_prescription(
+        session_id=session_id,
+        medicines=req.medicines,
+        clinical_notes=req.clinical_notes or "",
+        follow_up_days=req.follow_up_days or 3
+    )
+    return {"status": "saved", "session_id": session_id, "success": success}
+
+
+@app.post("/api/sessions/{session_id}/complete")
+async def complete_consultation_endpoint(session_id: str):
+    """Marks patient consultation complete and updates state to ATTENDED."""
+    success = await database.complete_consultation(session_id)
+    mem_session = await session_manager.get_session(session_id)
+    if mem_session:
+        mem_session.state = SessionState.READY
+    return {"status": "completed", "session_id": session_id, "success": success}
 
 
 @app.websocket("/ws/{session_id}")
