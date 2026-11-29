@@ -6,10 +6,9 @@ import AuthScreen from './screens/AuthScreen.jsx';
 import PatientScreen from './screens/PatientScreen.jsx';
 import DoctorScreen from './screens/DoctorScreen.jsx';
 import SplitScreen from './screens/SplitScreen.jsx';
-import ScreenSwitcher from './components/ScreenSwitcher.jsx';
 
 function AppContent() {
-  const { currentUser, isAuthenticated } = useAuth();
+  const { currentUser, isAuthenticated, logout } = useAuth();
 
   // Determine initial view from URL query parameter or authentication state
   const [activeView, setActiveView] = useState(() => {
@@ -20,6 +19,15 @@ function AppContent() {
         return viewParam;
       }
     }
+    // If user is already authenticated, direct to their role screen
+    try {
+      const saved = localStorage.getItem('vanicare_user');
+      if (saved) {
+        const u = JSON.parse(saved);
+        if (u?.role === 'doctor') return 'doctor';
+        if (u?.role === 'patient') return 'patient';
+      }
+    } catch {}
     return 'auth';
   });
 
@@ -27,21 +35,23 @@ function AppContent() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const url = new URL(window.location);
-      url.searchParams.set('view', activeView);
+      if (activeView === 'auth') {
+        url.searchParams.delete('view');
+      } else {
+        url.searchParams.set('view', activeView);
+      }
       window.history.replaceState({}, '', url);
     }
   }, [activeView]);
 
   const handleLogout = () => {
+    logout();
     setActiveView('auth');
   };
 
   return (
-    <div className="relative min-h-screen bg-surface font-body text-on-surface antialiased pt-12 md:pt-14">
-      {/* Floating Top Screen Switcher for seamless evaluation & switching */}
-      <ScreenSwitcher activeView={activeView} onViewChange={setActiveView} />
-
-      {/* Render Selected Screen */}
+    <div className="relative min-h-screen bg-surface font-body text-on-surface antialiased">
+      {/* 1. Login / Authentication Portal (Default First Page) */}
       {activeView === 'auth' && (
         <AuthScreen
           onNavigate={(targetView) => {
@@ -50,10 +60,13 @@ function AppContent() {
         />
       )}
 
+      {/* 2. Patient Intake View (Only when Patient logs in) */}
       {activeView === 'patient' && <PatientScreen onLogout={handleLogout} />}
 
+      {/* 3. Doctor Dashboard View (Only when Doctor logs in) */}
       {activeView === 'doctor' && <DoctorScreen onLogout={handleLogout} />}
 
+      {/* 4. Split Screen View (Optional evaluator query parameter '?view=split') */}
       {activeView === 'split' && <SplitScreen onLogout={handleLogout} />}
     </div>
   );
