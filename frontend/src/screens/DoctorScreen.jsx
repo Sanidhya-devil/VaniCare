@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Stethoscope,
   ShieldCheck,
@@ -26,7 +26,12 @@ import {
   QrCode,
   FileText,
   Send,
-  CheckCircle2
+  CheckCircle2,
+  Maximize2,
+  Minimize2,
+  Search,
+  User,
+  Bot
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
@@ -55,7 +60,10 @@ export default function DoctorScreen({ onLogout }) {
   const [activePopover, setActivePopover] = useState(null);
   const [modalMode, setModalMode] = useState(null); // null | 'json' | 'print'
   const [showTranscriptDrawer, setShowTranscriptDrawer] = useState(false);
+  const [transcriptSearch, setTranscriptSearch] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const inlineTranscriptEndRef = useRef(null);
 
   // Prescription Suite State
   const [medicines, setMedicines] = useState([]);
@@ -264,6 +272,34 @@ export default function DoctorScreen({ onLogout }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  useEffect(() => {
+    inlineTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
+
+  const handleCopyTranscript = () => {
+    if (!messages.length) return;
+    const text = messages
+      .map((m, idx) => {
+        const sender = m.sender === 'patient' ? '[Patient / रोगी]' : '[VaniCare AI / सहायक]';
+        return `${idx + 1}. ${sender}\n   Hindi: ${m.hi || ''}\n   English/Hinglish: ${m.en || m.hinglish || ''}`;
+      })
+      .join('\n\n');
+    navigator.clipboard.writeText(text);
+    setCopiedTranscript(true);
+    setTimeout(() => setCopiedTranscript(false), 2000);
+  };
+
+  const filteredMessages = messages.filter((m) => {
+    if (!transcriptSearch.trim()) return true;
+    const q = transcriptSearch.toLowerCase();
+    return (
+      (m.hi && m.hi.toLowerCase().includes(q)) ||
+      (m.hinglish && m.hinglish.toLowerCase().includes(q)) ||
+      (m.en && m.en.toLowerCase().includes(q)) ||
+      (m.sender && m.sender.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
@@ -902,33 +938,80 @@ export default function DoctorScreen({ onLogout }) {
 
             {/* Live Patient Voice Transcript Drawer / Box */}
             <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex-1 flex flex-col">
-              <div className="flex items-center justify-between mb-gutter-sm pb-1 border-b border-outline-variant/60">
-                <h3 className="font-label text-label-md text-on-surface font-bold flex items-center gap-1.5">
+              <div className="flex items-center justify-between mb-gutter-sm pb-1.5 border-b border-outline-variant/60 flex-wrap gap-2">
+                <div className="flex items-center gap-1.5">
                   <MessageSquare className="w-4 h-4 text-secondary" />
-                  <span>Patient Spoken Transcript</span>
-                </h3>
-                <span className="text-xs text-outline font-mono">Bilingual</span>
+                  <h3 className="font-label text-label-md text-on-surface font-bold">
+                    Patient Spoken Transcript
+                  </h3>
+                  <span className="font-mono text-[11px] bg-secondary-container/50 text-secondary px-2 py-0.5 rounded-full font-bold">
+                    {messages.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-outline font-mono hidden sm:inline">Bilingual</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTranscriptDrawer(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-container hover:bg-primary hover:text-on-primary transition-all text-on-surface shadow-2xs cursor-pointer"
+                    title="Open Full Screen Transcript / सम्पूर्ण ट्रांसक्रिप्ट देखें"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>Full View</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-gutter-sm max-h-72 overflow-y-auto pr-1">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`p-2.5 rounded-xl border text-sm ${
-                      m.sender === 'patient'
-                        ? 'bg-patient-bubble border-primary/20 text-on-patient-bubble'
-                        : 'bg-surface-container-low border-outline-variant text-on-surface'
-                    }`}
-                  >
-                    <p className="font-devanagari font-medium text-xs text-on-surface leading-relaxed">
-                      {m.hi}
-                    </p>
-                    <p className="font-body text-xs text-on-surface-variant italic mt-1">
-                      {m.en || m.hinglish}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {messages.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-on-surface-variant min-h-[240px]">
+                  <MessageSquare className="w-8 h-8 text-outline/40 mb-2" />
+                  <p className="text-xs font-semibold text-on-surface">No voice interactions recorded yet.</p>
+                  <p className="text-[11px] text-outline mt-0.5">Spoken patient audio streams here in real time.</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5 min-h-[300px] max-h-[500px] overflow-y-auto pr-1">
+                  {messages.map((m, idx) => {
+                    const isPatient = m.sender === 'patient';
+                    return (
+                      <div
+                        key={m.id || idx}
+                        className={`p-3 rounded-xl border text-sm transition-all ${
+                          isPatient
+                            ? 'bg-patient-bubble border-primary/25 text-on-patient-bubble shadow-2xs'
+                            : 'bg-surface-container-low border-outline-variant text-on-surface'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1 text-[11px]">
+                          <span className={`font-bold flex items-center gap-1.5 ${isPatient ? 'text-primary' : 'text-secondary'}`}>
+                            {isPatient ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
+                            <span>{isPatient ? 'रोगी (Patient)' : 'VaniCare AI'}</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {m.timestamp && <span className="text-[10px] text-outline font-mono">{m.timestamp}</span>}
+                            <button
+                              type="button"
+                              onClick={() => speechService.speak(m.hi || m.hinglish || m.en, 'hi-IN')}
+                              className="p-1 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors cursor-pointer"
+                              title="Listen to utterance"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="font-devanagari font-medium text-xs md:text-sm text-on-surface leading-relaxed break-words">
+                          {m.hi}
+                        </p>
+                        {(m.en || m.hinglish) && (
+                          <p className="font-body text-xs text-on-surface-variant italic mt-1 border-t border-outline-variant/30 pt-1 break-words">
+                            {m.en || m.hinglish}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div ref={inlineTranscriptEndRef} />
+                </div>
+              )}
             </section>
           </div>
         </div>
@@ -1134,6 +1217,168 @@ export default function DoctorScreen({ onLogout }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Full Patient Spoken Transcript Modal */}
+      {showTranscriptDrawer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-bubble"
+        >
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-4xl w-full p-4 md:p-6 shadow-2xl flex flex-col gap-4 max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-outline-variant gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-secondary-container text-secondary flex items-center justify-center font-bold">
+                  <MessageSquare className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-headline text-title-lg text-on-surface font-bold">
+                      Patient Spoken Voice Transcript
+                    </h3>
+                    <span className="font-devanagari text-label-sm text-secondary font-semibold bg-secondary-container/40 px-2.5 py-0.5 rounded-full">
+                      सम्पूर्ण वॉयस वार्तालाप ({filteredMessages.length})
+                    </span>
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    Token #{activeCase?.token} · {activeCase?.name} ({activeCase?.ageSex}) · Chief Complaint: <strong className="text-on-surface">{subjective?.chiefComplaint?.term || 'None'}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyTranscript}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-xs font-label font-bold text-on-surface transition-colors shadow-2xs cursor-pointer"
+                  title="Copy complete transcript to clipboard"
+                >
+                  {copiedTranscript ? <Check className="w-3.5 h-3.5 text-routine" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedTranscript ? 'Copied!' : 'Copy Transcript'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTranscriptDrawer(false)}
+                  className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center hover:bg-surface-container text-on-surface transition-colors cursor-pointer"
+                  title="Close transcript"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Filter / Search Bar */}
+            <div className="flex items-center gap-2 bg-surface-container-low px-3 py-2 rounded-xl border border-outline-variant">
+              <Search className="w-4 h-4 text-outline" />
+              <input
+                type="text"
+                placeholder="Search dialogue words (e.g., headache, fever, बुखार, दर्द, allergy)..."
+                value={transcriptSearch}
+                onChange={(e) => setTranscriptSearch(e.target.value)}
+                className="bg-transparent text-sm w-full outline-hidden text-on-surface placeholder:text-outline"
+              />
+              {transcriptSearch && (
+                <button
+                  type="button"
+                  onClick={() => setTranscriptSearch('')}
+                  className="text-xs text-outline hover:text-on-surface font-semibold px-1 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            {/* Modal Body: Scrollable Dialogue turns */}
+            <div className="flex-1 overflow-y-auto pr-2 space-y-3 min-h-[300px] max-h-[60vh]">
+              {filteredMessages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center p-12 text-center text-on-surface-variant">
+                  <MessageSquare className="w-12 h-12 text-outline/40 mb-3" />
+                  <p className="text-sm font-semibold">
+                    {transcriptSearch ? `No matches found for "${transcriptSearch}"` : 'No spoken messages recorded yet.'}
+                  </p>
+                  <p className="text-xs text-outline mt-1">
+                    Conversations between patient and VaniCare voice assistant will appear here.
+                  </p>
+                </div>
+              ) : (
+                filteredMessages.map((m, idx) => {
+                  const isPatient = m.sender === 'patient';
+                  return (
+                    <div
+                      key={m.id || idx}
+                      className={`p-4 rounded-2xl border transition-all ${
+                        isPatient
+                          ? 'bg-patient-bubble border-primary/25 text-on-patient-bubble shadow-xs'
+                          : 'bg-surface-container-low border-outline-variant text-on-surface shadow-2xs'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-outline-variant/30 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
+                              isPatient ? 'bg-primary text-on-primary' : 'bg-secondary text-on-secondary'
+                            }`}
+                          >
+                            {isPatient ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
+                          </span>
+                          <span className={`font-bold font-label ${isPatient ? 'text-primary' : 'text-secondary'}`}>
+                            {isPatient ? 'Patient (रोगी)' : 'VaniCare Clinical AI'}
+                          </span>
+                          <span className="font-mono text-[10px] text-outline px-1.5 py-0.5 rounded bg-surface-container">
+                            Turn #{idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {m.timestamp && <span className="font-mono text-[11px] text-outline">{m.timestamp}</span>}
+                          <button
+                            type="button"
+                            onClick={() => speechService.speak(m.hi || m.hinglish || m.en, 'hi-IN')}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-surface-container hover:bg-primary hover:text-on-primary transition-all text-on-surface shadow-2xs cursor-pointer"
+                            title="Play voice audio playback"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>Listen</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Devanagari Hindi Text */}
+                      <div className="text-sm md:text-base font-devanagari font-medium text-on-surface leading-relaxed break-words">
+                        {m.hi}
+                      </div>
+
+                      {/* English / Hinglish Text */}
+                      {(m.en || m.hinglish) && (
+                        <div className="font-body text-xs md:text-sm text-on-surface-variant italic mt-2 pt-2 border-t border-outline-variant/30 flex items-start gap-1.5 break-words">
+                          <span className="font-mono text-[10px] uppercase font-bold text-outline not-italic">EN / Hinglish:</span>
+                          <span>{m.en || m.hinglish}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-outline-variant flex-wrap gap-2 text-xs">
+              <span className="text-outline font-medium flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span>DPDP Act 2023 Ephemeral Memory Compliant · Dual-channel Hindi/English verification logs</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTranscriptDrawer(false)}
+                className="px-4 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label font-bold transition-colors cursor-pointer"
+              >
+                Close View
+              </button>
+            </div>
           </div>
         </div>
       )}
