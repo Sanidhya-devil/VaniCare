@@ -216,6 +216,41 @@ cd vanicare/backend
 
 ---
 
+## 📊 Pitch Deck & Executive Summary (Hackathon Requirement 3)
+
+The complete slide-by-slide pitch deck copy and AI prompts for **Gamma** and **Canva** are documented in [docs/pitch_deck_prompts_and_content.md](docs/pitch_deck_prompts_and_content.md). Below is the executive summary addressing the 4 core evaluation criteria:
+
+### 1. Problem and Solution
+- **The Problem:** In Indian government hospitals and Community Health Centres (CHCs), OPD doctors consult **60 to 100+ patients in a single morning session**, leaving barely **90–120 seconds per patient**. Elderly, rural, and low-literacy patients describe complex suffering in colloquial Hindi/Hinglish (*"2 din se... nahi 3 din se bukhar"*), but hospital EHR systems strictly require formal English. Crucial details (exact duration, allergies, current drugs) get missed, and critical emergencies wait in standard lines.
+- **The Solution:** **VaniCare** is a zero-typing voice kiosk. Patients speak naturally in Hindi, Hinglish, or English. A **6-token mid-sentence self-correction resolver** catches corrections (*"2 din... nahi 3 din"* → records 3 days), a deterministic red-flag engine escalates emergencies in under 300ms, and the system synthesizes a clean, structured English **SOAP note** for the doctor before the patient enters, complete with an Rx suite and 1-click printable government hospital OPD slip.
+
+### 2. Who It Is For & Market Sizing
+- **User Personas:**
+  - *Primary (Patients):* Low-literacy, rural, and elderly outpatient patients who cannot type on smartphones (e.g., Sunita Devi, 58, rural Rajasthan).
+  - *Secondary (Doctors):* Overburdened OPD physicians needing an immediate 5-second clinical summary with 1-click verbatim transparency (Dr. Rajesh Mehta).
+  - *Tertiary (Hospital Staff):* Triage nurses and desk operators managing OPD queue prioritization.
+- **Market Sizing (India):**
+  - **TAM (Total Addressable Market):** 1.4 Billion population across **35,000+ public healthcare facilities** and 70,000+ private clinics (~4.8 Billion annual outpatient consultations).
+  - **SAM (Serviceable Addressable Market):** **250 Million annual outpatient consultations** in Tier-2/3 cities and rural district hospitals where Hindi and regional vernaculars dominate.
+  - **SOM (Serviceable Obtainable Market - Years 1–2):** **2,500 Community Health Centres and District Hospital OPDs** in northern and central states (~15 Million automated patient intakes annually).
+
+### 3. What It Depends On & Graceful Degradation
+- **Technical Dependencies:**
+  - *Voice Tools:* Web Audio API (16kHz mono capture with 32-bar visualizer and VAD) and browser-native Web Speech API (`SpeechSynthesis`) with `hi-IN` female acoustic model.
+  - *AI Models:* Google Gemini 2.0 Flash / 1.5 via `google-genai` SDK for multimodal extraction and gap-filling questions.
+  - *Persistence:* High-throughput SQLite in WAL mode with ephemeral RAM sessions (DPDP Act 2023 compliant).
+- **Graceful Degradation (What happens if APIs get costly or offline?):**
+  - **100% Offline Deterministic Rule Fallback:** If Google Gemini is unconfigured, rate-limited, expensive, or hospital internet drops, VaniCare **instantly falls back to its built-in deterministic regex & colloquial lexicon engine**.
+  - **Zero Cost Impact:** Offline fallback operates with **zero API cost** and **0 ms cloud latency**.
+  - **Monotonic Red-Flag Ratchet:** Emergency detection (Cardiac, Respiratory, Bleeding, Neuro) is hardcoded via deterministic regex rules and monotonically ratchets (`Routine` → `Urgent` → `Emergency`), guaranteeing clinical safety regardless of cloud API status.
+
+### 4. Launch Plan & Go-To-Market
+- **Phase 1 (Months 1–3) — Clinical Pilots via ABDM Sandbox:** Deploy 5 tablet kiosks across high-volume District Hospital OPDs in Delhi-NCR and Rajasthan integrated with the Ayushman Bharat Digital Mission (ABDM) Fast-Track OPD registration. Target: 25,000 patient intakes; validate consultation time reduction from 2.5 min to < 75s.
+- **Phase 2 (Months 4–9) — NGO & State Health Mission Scaling:** Partner with public healthcare NGOs (Piramal Swasthya, Wadhwani AI, Tata Trusts) and state National Health Missions (NHM) to deploy kiosks across 150 Community Health Centres.
+- **Phase 3 (Months 10–18) — Commercial SaaS & Enterprise HIS Integration:** Turnkey API integration for private hospital EHR systems (Apollo, Fortis, Max) on a ₹1,500/terminal/month SaaS model, while keeping a Free Community Edition for public hospitals. Expand dialect coverage to Marathi, Bengali, Telugu, and Tamil.
+
+---
+
 ## 📚 Documentation & Specifications
 
 All system specifications and design prototypes are documented in the [docs/](docs) directory:
