@@ -31,9 +31,10 @@ function AppContent() {
     return 'auth';
   });
 
-  // Keep URL query param synchronized
+  // Keep URL query param synchronized and reset window scroll to top on view changes
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       const url = new URL(window.location);
       if (activeView === 'auth') {
         url.searchParams.delete('view');

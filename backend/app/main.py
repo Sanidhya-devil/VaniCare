@@ -3,21 +3,21 @@ FastAPI REST API and WebSocket Real-Time Protocol Dispatcher.
 Path: vanicare/backend/app/main.py
 """
 
+import os
+import time
+import json
 from pathlib import Path
+from typing import Optional
 from dotenv import load_dotenv
 
-# Search and load .env from backend directory, vanicare root, or workspace root
+# Search and load .env if present (app starts and works 100% without it)
 for env_path in [
     Path(__file__).resolve().parent.parent / ".env",
     Path(__file__).resolve().parent.parent.parent / ".env",
-    Path("C:/scaler/.env")
+    Path.cwd() / ".env"
 ]:
     if env_path.exists() and env_path.is_file():
         load_dotenv(dotenv_path=env_path, override=True)
-
-import time
-import json
-from typing import Optional
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -63,11 +63,14 @@ class PrescriptionRequest(BaseModel):
 @app.get("/health")
 async def health_check():
     """System health check and RAM session metrics."""
+    has_gemini = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("Gemini_api") or "").strip())
     return {
         "status": "healthy",
         "version": "1.0.0",
         "active_sessions": len(session_manager._sessions),
-        "service": "VaniCare Clinical Intake Engine"
+        "service": "VaniCare Clinical Intake Engine",
+        "mode": "cloud_gemini_synthesis" if has_gemini else "offline_deterministic_fallback",
+        "gemini_api_configured": has_gemini
     }
 
 

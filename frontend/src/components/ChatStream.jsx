@@ -2,14 +2,27 @@ import React, { useEffect, useRef } from 'react';
 import { User, Bot, Volume2 } from 'lucide-react';
 
 export default function ChatStream({ messages, langPref = 'hi', onPlayAudio }) {
+  const containerRef = useRef(null);
   const bottomRef = useRef(null);
+  const prevCountRef = useRef(0);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!containerRef.current) return;
+    const currentCount = messages?.length || 0;
+    if (prevCountRef.current === 0) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    } else if (currentCount > prevCountRef.current) {
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+    prevCountRef.current = currentCount;
   }, [messages]);
 
   return (
     <div
+      ref={containerRef}
       className="flex flex-col gap-gutter-sm max-h-72 overflow-y-auto pr-gutter-xs"
       aria-label="Bilingual Voice Transcript"
     >

@@ -69,6 +69,13 @@ export default function PatientScreen({ onLogout }) {
   const [showOpdSlipModal, setShowOpdSlipModal] = useState(false);
   const canvasRef = useRef(null);
   const chatBottomRef = useRef(null);
+  const chatContainerRef = useRef(null);
+  const prevMessagesCountRef = useRef(0);
+
+  // Reset window scroll to top when Patient screen mounts
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, []);
 
   // Subscribe to TTS speaking status from speechService
   useEffect(() => {
@@ -88,9 +95,19 @@ export default function PatientScreen({ onLogout }) {
     };
   }, []);
 
-  // Auto-scroll chat
+  // Auto-scroll chat within container only (prevents window scrolling)
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!chatContainerRef.current) return;
+    const currentCount = activeCase?.messages?.length || 0;
+    if (prevMessagesCountRef.current === 0) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    } else if (currentCount > prevMessagesCountRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+    prevMessagesCountRef.current = currentCount;
   }, [activeCase?.messages]);
 
   // Patient Next-Call Audio Chime & Announcement
@@ -716,7 +733,10 @@ export default function PatientScreen({ onLogout }) {
         </div>
 
         {/* 4. Bilingual Conversational Speech Stream */}
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex flex-col gap-gutter-sm max-h-72 overflow-y-auto">
+        <div
+          ref={chatContainerRef}
+          className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex flex-col gap-gutter-sm max-h-72 overflow-y-auto"
+        >
           {(activeCase?.messages || []).map((msg) => {
             const isPatient = msg.sender === 'patient';
             return (

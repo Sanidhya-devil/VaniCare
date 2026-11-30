@@ -65,6 +65,13 @@ export default function DoctorScreen({ onLogout }) {
   const [copied, setCopied] = useState(false);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
   const inlineTranscriptEndRef = useRef(null);
+  const inlineTranscriptContainerRef = useRef(null);
+  const prevMessagesLengthRef = useRef(0);
+
+  // Reset window scroll to top when Doctor screen mounts
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, []);
 
   // Prescription Suite State
   const [medicines, setMedicines] = useState([]);
@@ -274,8 +281,18 @@ export default function DoctorScreen({ onLogout }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Auto-scroll inline transcript within container only (prevents window scrolling)
   useEffect(() => {
-    inlineTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!inlineTranscriptContainerRef.current) return;
+    if (prevMessagesLengthRef.current === 0) {
+      inlineTranscriptContainerRef.current.scrollTop = inlineTranscriptContainerRef.current.scrollHeight;
+    } else if (messages.length > prevMessagesLengthRef.current) {
+      inlineTranscriptContainerRef.current.scrollTo({
+        top: inlineTranscriptContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+    prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
 
   const handleCopyTranscript = () => {
@@ -970,7 +987,10 @@ export default function DoctorScreen({ onLogout }) {
                   <p className="text-[11px] text-outline mt-0.5">Spoken patient audio streams here in real time.</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5 min-h-[300px] max-h-[500px] overflow-y-auto pr-1">
+                <div
+                  ref={inlineTranscriptContainerRef}
+                  className="flex flex-col gap-2.5 min-h-[300px] max-h-[500px] overflow-y-auto pr-1"
+                >
                   {messages.map((m, idx) => {
                     const isPatient = m.sender === 'patient';
                     return (

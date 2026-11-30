@@ -26,6 +26,7 @@ services:
       dockerfile: Dockerfile.frontend
     container_name: vanicare-frontend
     ports:
+      - "3000:5173"
       - "5173:5173"
     depends_on:
       - backend

@@ -128,9 +128,11 @@ Run the full containerized stack with a single command:
 docker compose up --build
 ```
 
-- **Frontend Application:** `http://localhost:5173`
+- **Frontend Application:** `http://localhost:3000` (or `http://localhost:5173`)
 - **Backend API Docs:** `http://localhost:8000/docs`
 - **Healthcheck:** `http://localhost:8000/health`
+
+> **Note on Zero-Configuration Startup:** The entire stack starts and runs **without any secret keys or `.env` file** required. If `GEMINI_API_KEY` is not provided, VaniCare automatically executes in high-performance offline deterministic rule-based triage and extraction fallback mode.
 
 ---
 

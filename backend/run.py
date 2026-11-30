@@ -6,11 +6,11 @@ Starts the Uvicorn ASGI server on port 8000.
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Search and load .env from backend directory, vanicare root, or workspace root
+# Search and load .env if present (app starts and works 100% without it)
 for env_path in [
     Path(__file__).resolve().parent / ".env",
     Path(__file__).resolve().parent.parent / ".env",
-    Path("C:/scaler/.env")
+    Path.cwd() / ".env"
 ]:
     if env_path.exists() and env_path.is_file():
         load_dotenv(dotenv_path=env_path, override=True)
