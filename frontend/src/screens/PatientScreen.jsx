@@ -19,13 +19,18 @@ import {
   Loader2,
   User,
   Bot,
-  AlertTriangle
+  AlertTriangle,
+  Printer,
+  CheckCircle2,
+  Pill,
+  FileText
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
 import { audioVisualizer } from '../utils/audio.js';
 import { speechService } from '../utils/speech.js';
 import { generateReadBackSummary } from '../utils/summary.js';
+import OpdSlipModal from '../components/OpdSlipModal.jsx';
 
 export const PATIENT_SYMPTOMS = [
   { id: 'haath_dard', hi: 'हाथ में दर्द', en: 'Hand Pain', clinical: 'Hand Pain / Arthralgia', icon: Activity },
@@ -61,6 +66,7 @@ export default function PatientScreen({ onLogout }) {
   const [frequencyData, setFrequencyData] = useState(null);
   const [liveInterim, setLiveInterim] = useState('');
   const [speechError, setSpeechError] = useState(null);
+  const [showOpdSlipModal, setShowOpdSlipModal] = useState(false);
   const canvasRef = useRef(null);
   const chatBottomRef = useRef(null);
 
@@ -261,7 +267,18 @@ export default function PatientScreen({ onLogout }) {
     handleSymptomTileSelection(sym);
   };
 
-  const currentStep = readBackStatus === 'confirmed' ? 3 : (activeCase?.messages?.length > 1 ? 2 : 1);
+  const isCompleted =
+    activeCase?.intakeStatus === 'ATTENDED' ||
+    activeCase?.queueBadge === 'COMPLETED' ||
+    Boolean(activeCase?.prescription);
+
+  const currentStep = isCompleted
+    ? 4
+    : readBackStatus === 'confirmed'
+    ? 3
+    : activeCase?.messages?.length > 1
+    ? 2
+    : 1;
 
   const patientName = currentUser?.name || activeCase?.name || 'मरीज़';
   const patientToken = currentUser?.token || activeCase?.token || 'OPD #104';
@@ -324,6 +341,18 @@ export default function PatientScreen({ onLogout }) {
                 {wsConnected ? 'AI Live' : 'AI Offline'}
               </span>
             </div>
+
+            {isCompleted && (
+              <button
+                type="button"
+                onClick={() => setShowOpdSlipModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-label-sm font-bold transition-all shadow-xs cursor-pointer animate-pulse"
+                title="अपनी परामर्श पर्ची देखें व प्रिंट करें"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>OPD पर्ची (Print Slip)</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -393,7 +422,7 @@ export default function PatientScreen({ onLogout }) {
 
         {/* 2. Consultation Progress Stepper */}
         <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs">
-          <div className="grid grid-cols-3 gap-gutter-sm text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm text-center">
             <div
               className={`flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all ${
                 currentStep === 1
@@ -429,23 +458,127 @@ export default function PatientScreen({ onLogout }) {
             <div
               className={`flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all ${
                 currentStep === 3
-                  ? 'bg-routine-container text-on-routine-container font-bold shadow-2xs'
+                  ? 'bg-primary-container text-on-primary-container font-bold shadow-2xs'
                   : 'text-on-surface-variant opacity-80'
               }`}
             >
               <span
                 className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
-                  currentStep === 3
-                    ? 'bg-routine text-on-routine'
+                  currentStep >= 3
+                    ? 'bg-primary text-on-primary'
                     : 'bg-surface-container text-on-surface-variant'
                 }`}
               >
                 3
               </span>
-              <span className="font-devanagari text-label-sm">डॉक्टर को भेजा गया</span>
+              <span className="font-devanagari text-label-sm">डॉक्टर कक्ष में (Queue)</span>
+            </div>
+
+            <div
+              className={`flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all ${
+                currentStep === 4
+                  ? 'bg-routine-container text-on-routine-container font-bold shadow-2xs ring-1 ring-emerald-500'
+                  : 'text-on-surface-variant opacity-80'
+              }`}
+            >
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
+                  currentStep === 4
+                    ? 'bg-routine text-on-routine'
+                    : 'bg-surface-container text-on-surface-variant'
+                }`}
+              >
+                4
+              </span>
+              <span className="font-devanagari text-label-sm">परामर्श पूरा & पर्ची (Slip Ready)</span>
             </div>
           </div>
         </div>
+
+        {/* 2b. Hero Consultation Completed & OPD Slip Action Card (Appears after Doctor Meeting) */}
+        {isCompleted && (
+          <section className="bg-emerald-50 border-2 border-emerald-500 rounded-3xl p-gutter-lg md:p-gutter-xl shadow-md flex flex-col gap-4 animate-bubble">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                    परामर्श पूर्ण · Consultation Completed
+                  </span>
+                  <h2 className="font-devanagari text-title-lg md:text-headline-sm font-bold text-slate-900 mt-1">
+                    डॉक्टर साहब से आपका परामर्श पूरा हो चुका है!
+                  </h2>
+                  <p className="text-body-sm text-slate-700 font-medium">
+                    Attending Doctor: <strong>{assignedDoctor}</strong> ({assignedRoom})
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const medCount = activeCase?.prescription?.medicines?.length || 1;
+                  speechService.speak(
+                    `नमस्ते ${patientName} जी! डॉक्टर ${assignedDoctor} से आपका परामर्श पूरा हो चुका है। डॉक्टर ने ${medCount} दवाइयां लिखी हैं। कृपया अपनी पर्ची प्रिंट करें और जन औषधि केंद्र या अस्पताल के दवा वितरण काउंटर से दवाएं लें।`,
+                    'hi-IN'
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-bold transition-colors cursor-pointer border border-emerald-300"
+                title="पूरी जानकारी सुनें (Listen to prescription audio)"
+              >
+                <Volume2 className="w-4 h-4 text-emerald-700" />
+                <span>पूरी जानकारी सुनें</span>
+              </button>
+            </div>
+
+            {/* Prescription Highlights Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-2xl border border-emerald-200 text-xs shadow-2xs">
+              <div className="flex flex-col">
+                <span className="text-slate-500 font-bold uppercase text-[10px]">Prescribed Medicines / दवाइयां:</span>
+                <strong className="text-emerald-900 text-sm font-semibold flex items-center gap-1.5 mt-0.5">
+                  <Pill className="w-4 h-4 text-emerald-600" />
+                  <span>{activeCase?.prescription?.medicines?.length || 1} Types Prescribed</span>
+                </strong>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-slate-500 font-bold uppercase text-[10px]">Follow-Up / पुनः परामर्श:</span>
+                <strong className="text-slate-900 text-sm font-semibold mt-0.5">
+                  {activeCase?.prescription?.followUpDays > 0
+                    ? `${activeCase.prescription.followUpDays} Days (दिन बाद)`
+                    : 'SOS / आवश्यकतानुसार'}
+                </strong>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-slate-500 font-bold uppercase text-[10px]">Advice / सलाह:</span>
+                <span
+                  className="text-slate-800 text-xs italic truncate mt-0.5"
+                  title={activeCase?.prescription?.clinicalNotes || 'Maintain adequate oral hydration.'}
+                >
+                  {activeCase?.prescription?.clinicalNotes || 'Maintain adequate oral hydration.'}
+                </span>
+              </div>
+            </div>
+
+            {/* Big Action Buttons */}
+            <div className="flex items-center justify-between gap-3 flex-wrap pt-1 border-t border-emerald-200/80">
+              <span className="text-xs text-slate-700 font-medium flex items-center gap-1">
+                ℹ️ <span>इस पर्ची को दिखाकर जन औषधि केंद्र या अस्पताल फार्मेसी से दवाएं लें।</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOpdSlipModal(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-label text-label-md font-bold shadow-md hover:shadow-lg transition-all active:scale-98 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>पर्ची देखें व प्रिंट करें (View & Print OPD Slip)</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* 3. Hero Voice Ingestion Centerpiece */}
         <div className="bg-surface-container-lowest border-2 border-primary/25 rounded-3xl p-gutter-xl shadow-sm flex flex-col items-center gap-gutter-md bg-gradient-to-b from-white via-white to-primary-container/20">
@@ -742,6 +875,18 @@ export default function PatientScreen({ onLogout }) {
           वाणीकेयर केवल आपकी बात डॉक्टर तक पहुँचाने में मदद करता है। सभी चिकित्सीय जांच और दवा का निर्णय डॉक्टर साहब लेंगे।
         </p>
       </footer>
+
+      {/* 8. Patient OPD Slip & Prescription Modal */}
+      <OpdSlipModal
+        isOpen={showOpdSlipModal}
+        onClose={() => setShowOpdSlipModal(false)}
+        patientCase={activeCase}
+        doctorName={assignedDoctor}
+        doctorReg="MCI-2018-847291"
+        doctorCouncil="Delhi Medical Council"
+        prescription={activeCase?.prescription}
+        isPatientView={true}
+      />
     </div>
   );
 }

@@ -887,7 +887,8 @@ export function SessionProvider({ children }) {
    */
   const executeLocalClinicalFallback = useCallback((caseId, userText) => {
     const raw = userText.trim();
-    const lower = raw.toLowerCase();
+    const cleanNorm = raw.replace(/[,.।!?\-–—;:()\"\'\\/]/g, ' ').toLowerCase();
+    const lower = cleanNorm;
     let isEmergency = false;
     let rationale = "";
     let replyHi = "";
@@ -896,7 +897,7 @@ export function SessionProvider({ children }) {
     let detectedDuration = null;
 
     // Helper: checks if text contains any of the search words (Devanagari or English)
-    const hasAny = (keywords) => keywords.some((k) => lower.includes(k) || raw.includes(k));
+    const hasAny = (keywords) => keywords.some((k) => lower.includes(k.toLowerCase()) || raw.toLowerCase().includes(k.toLowerCase()));
 
     // Negation detection helper for symptoms (e.g. "no fever", "bukhar nahi", "not fever")
     const isNegated = (symKeys) => {
@@ -911,11 +912,19 @@ export function SessionProvider({ children }) {
     };
 
     const feverNegated = isNegated(["fever", "bukhar", "बुखार", "pyrexia"]);
-    const hasHeadache = hasAny(["सर दर्द", "सिर दर्द", "माथा", "sar dard", "headache", "head pain"]);
+    const hasPainWord = hasAny(["दर्द", "दुख", "भारी", "dard", "pain", "ache", "takleef", "bhaari"]);
+    const hasHead = hasAny(["सर", "सिर", "माथा", "sar", "sir", "head", "forehead", "maatha"]);
+    const hasHeadache = (hasHead && hasPainWord) || hasAny(["सर दर्द", "सिर दर्द", "headache", "head pain", "cephalea"]);
+    const hasEar = hasAny(["कान", "kaan", "ear", "ears"]);
+    const hasEarPain = (hasEar && hasPainWord) || hasAny(["कान दर्द", "कान में दर्द", "ear pain", "otalgia"]);
+    const hasTooth = hasAny(["दांत", "दाँत", "मसूड़ा", "मसूड़े", "daant", "dant", "tooth", "teeth", "gum"]);
+    const hasToothPain = (hasTooth && hasPainWord) || hasAny(["दांत दर्द", "दांत में दर्द", "toothache", "dental pain"]);
+    const hasEye = hasAny(["आंख", "आँख", "आंखों", "aankh", "aankhon", "eye", "eyes"]);
+    const hasEyePain = (hasEye && hasPainWord) || hasAny(["आंख दर्द", "आंख में दर्द", "eye pain"]);
     const hasFever = !feverNegated && hasAny(["बुखार", "ताप", "गरम", "थर्मामीटर", "bukhar", "fever", "pyrexia"]);
     const hasCough = hasAny(["खांसी", "खाँसी", "कफ", "बलगम", "khansi", "khaansi", "cough"]);
     const hasVomit = hasAny(["उल्टी", "उलटी", "जी मिचलाना", "वॉमिट", "कै", "ulti", "vomit", "nausea"]);
-    const hasAbdominal = hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"]);
+    const hasAbdominal = hasAny(["पेट दर्द", "पेट में दर्द", "मरोड़", "pet dard", "pet mein", "stomach pain", "abdominal"]) || (hasAny(["पेट", "pet", "stomach", "abdomen"]) && hasPainWord);
     const hasDizziness = hasAny(["चक्कर", "कमजोरी", "कमज़ोरी", "थकान", "घबराहट", "chakkar", "kamzori", "fatigue", "dizziness"]);
     const hasHandPain =
       hasAny(["haath", "haathon", "hath", "hand", "hands", "arm", "arms", "wrist", "finger", "हाथ", "कलाई", "बांह"]) &&
@@ -978,6 +987,24 @@ export function SessionProvider({ children }) {
       detectedComplaint = { term: "Headache / Cephalea", hinglish: "sar dard", verbatimHi: raw };
       replyHi = "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?";
       replyEn = "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?";
+    }
+    // 5. Ear Pain (कान में दर्द)
+    else if (hasEarPain) {
+      detectedComplaint = { term: "Ear Pain / Otalgia", hinglish: "kaan dard", verbatimHi: raw };
+      replyHi = "कान में दर्द कितने समय से है, और क्या सुनने में कोई दिक्कत या पानी आ रहा है?";
+      replyEn = "Kaan mein dard kitne samay se hai, aur kya sunne mein dikkat hai?";
+    }
+    // 6. Tooth Pain (दांत में दर्द)
+    else if (hasToothPain) {
+      detectedComplaint = { term: "Dental Pain / Toothache", hinglish: "daant dard", verbatimHi: raw };
+      replyHi = "दांत में दर्द कितने दिन से है, और क्या ठंडा-गर्म लग रहा है या सूजन है?";
+      replyEn = "Daant mein dard kitne din se hai, aur kya soojan hai?";
+    }
+    // 7. Eye Pain (आंख में दर्द)
+    else if (hasEyePain) {
+      detectedComplaint = { term: "Eye Pain / Ocular Discomfort", hinglish: "aankh dard", verbatimHi: raw };
+      replyHi = "आंख में दर्द कितने समय से है, और क्या लालिमा या धुंधला दिख रहा है?";
+      replyEn = "Aankh mein dard kitne samay se hai, aur kya laalima hai?";
     }
     // 5. Hand Pain / Pain in hands (हाथ में दर्द)
     else if (hasHandPain) {
@@ -1050,19 +1077,25 @@ export function SessionProvider({ children }) {
       replyHi = "चक्कर कब से आ रहे हैं? क्या खड़े होने पर अंधेरा छाता है या घबराहट होती है?";
       replyEn = "Chakkar kab se aa rahe hain? Kya khade hone par andhera chaata hai ya ghabrahat hoti hai?";
     }
-    // 11. Duration Detection
+    // 20. Generic / Isolated Pain Disambiguation
+    else if (hasPainWord) {
+      detectedComplaint = { term: "Generalized Pain / Discomfort", hinglish: "dard", verbatimHi: raw };
+      replyHi = "जी, दर्द किस जगह हो रहा है? जैसे सर में, पेट में, छाती में या हाथ-पैर में?";
+      replyEn = "Ji, dard kis jagah ho raha hai? Jaise sar mein, pet mein, chhati mein ya haath-pair mein?";
+    }
+    // 21. Duration Detection
     else if (hasAny(["दिन", "घंटे", "घण्टे", "हफ्ते", "महीने", "din", "days", "ghante", "hours", "hafte", "weeks"])) {
       detectedDuration = raw;
       replyHi = "तकलीफ़ हल्की है या बहुत तेज है? क्या आपने इसके लिए कोई दवा ली है?";
       replyEn = "Takleef halki hai ya bahut tez hai? Kya aapne iske liye koi dawai li hai?";
     }
-    // 10. General Responsive Follow-Up
+    // 22. General Responsive Follow-Up (Anti-Looping)
     else {
       const activeObj = cases.find((c) => c.id === caseId);
       const existingCc = activeObj?.soap?.subjective?.chiefComplaint?.term;
       if (!existingCc && !detectedComplaint) {
-        replyHi = "कृपया अपनी तकलीफ़ बोलकर बताएं, जैसे बुखार, सर दर्द, खांसी, उल्टी या पेट दर्द।";
-        replyEn = "Kripya apni takleef bolkar batayein, jaise bukhar, sar dard, khaansi, ulti ya pet dard.";
+        replyHi = "माफ़ कीजिए, मैं ठीक से समझ नहीं पाई। क्या आपको बुखार, सर दर्द, पेट दर्द, खांसी या उल्टी जैसी कोई तकलीफ़ है? (या नीचे दिए गए लक्षणों को छूकर चुनें)";
+        replyEn = "Maaf kijiye, main theek se samajh nahi payi. Kya aapko bukhar, sar dard, pet dard, khaansi ya ulti jaisi takleef hai?";
       } else {
         replyHi = "जी, आपकी बात नोट कर ली गई है। क्या इसके अलावा कोई और तकलीफ़ है?";
         replyEn = "Ji, aapki baat note kar li gayi hai. Kya iske alawa koi aur takleef hai?";

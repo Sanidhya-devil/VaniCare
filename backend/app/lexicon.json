@@ -17,6 +17,72 @@
     "ambiguous": false,
     "category": "neuro"
   },
+  "sir dard": {
+    "clinical": "Headache",
+    "hindi": "सिर दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "sir mein dard": {
+    "clinical": "Headache",
+    "hindi": "सिर में दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "sar mein dard": {
+    "clinical": "Headache",
+    "hindi": "सर में दर्द",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "sir bhari": {
+    "clinical": "Headache",
+    "hindi": "सिर भारी",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "sar bhari": {
+    "clinical": "Headache",
+    "hindi": "सर भारी",
+    "ambiguous": false,
+    "category": "neuro"
+  },
+  "kaan mein dard": {
+    "clinical": "Ear Pain / Otalgia",
+    "hindi": "कान में दर्द",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "kaan dard": {
+    "clinical": "Ear Pain / Otalgia",
+    "hindi": "कान दर्द",
+    "ambiguous": false,
+    "category": "ent"
+  },
+  "daant mein dard": {
+    "clinical": "Dental Pain / Toothache",
+    "hindi": "दांत में दर्द",
+    "ambiguous": false,
+    "category": "dental"
+  },
+  "daant dard": {
+    "clinical": "Dental Pain / Toothache",
+    "hindi": "दांत दर्द",
+    "ambiguous": false,
+    "category": "dental"
+  },
+  "aankh mein dard": {
+    "clinical": "Eye Pain",
+    "hindi": "आंख में दर्द",
+    "ambiguous": false,
+    "category": "ophthalmic"
+  },
+  "aankh dard": {
+    "clinical": "Eye Pain",
+    "hindi": "आंख दर्द",
+    "ambiguous": false,
+    "category": "ophthalmic"
+  },
   "khaansi": {
     "clinical": "Cough",
     "hindi": "खांसी",

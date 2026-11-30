@@ -54,3 +54,42 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #10B981;
 }
+
+/* Print Optimization for Authentic Government Hospital OPD Consultation Slip */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide everything on page by default */
+  body * {
+    visibility: hidden;
+  }
+
+  /* Make OPD Print Slip and its children visible */
+  #opd-print-slip,
+  #opd-print-slip * {
+    visibility: visible;
+  }
+
+  #opd-print-slip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 12px 18px !important;
+    border: 1px solid #94a3b8 !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: #0f172a !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+}

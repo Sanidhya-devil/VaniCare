@@ -12,6 +12,89 @@ from app.models import ClinicalTerm
 
 LEXICON_FILE = Path(__file__).parent / "lexicon.json"
 
+ANATOMICAL_PAIN_RULES = [
+    {
+        "clinical": "Headache",
+        "hinglish": "sar dard",
+        "body_terms": ["सर", "सिर", "माथा", "sar", "sir", "head", "forehead", "maatha"],
+        "pain_terms": ["दर्द", "दुख", "भारी", "dard", "pain", "ache", "takleef", "heavy", "bhaari"]
+    },
+    {
+        "clinical": "Ear Pain / Otalgia",
+        "hinglish": "kaan dard",
+        "body_terms": ["कान", "kaan", "ear", "ears"],
+        "pain_terms": ["दर्द", "दुख", "dard", "pain", "ache", "takleef"]
+    },
+    {
+        "clinical": "Dental Pain / Toothache",
+        "hinglish": "daant dard",
+        "body_terms": ["दांत", "दाँत", "मसूड़ा", "मसूड़े", "daant", "dant", "tooth", "teeth", "gum", "gums"],
+        "pain_terms": ["दर्द", "दुख", "dard", "pain", "ache", "takleef"]
+    },
+    {
+        "clinical": "Eye Pain / Ocular Discomfort",
+        "hinglish": "aankh mein dard",
+        "body_terms": ["आंख", "आँख", "आंखों", "aankh", "aankhon", "eye", "eyes"],
+        "pain_terms": ["दर्द", "जलन", "भारीपन", "dard", "pain", "burning", "ache", "takleef"]
+    },
+    {
+        "clinical": "Abdominal Pain",
+        "hinglish": "pet dard",
+        "body_terms": ["पेट", "pet", "stomach", "belly", "abdomen", "tummy"],
+        "pain_terms": ["दर्द", "मरोड़", "ऐंठन", "dard", "pain", "cramp", "ache", "takleef"]
+    },
+    {
+        "clinical": "Acute Chest Tightness",
+        "hinglish": "chhati mein dard",
+        "body_terms": ["छाती", "सीने", "सीना", "chhati", "seena", "seene", "chest"],
+        "pain_terms": ["दर्द", "भारीपन", "जकड़न", "दबाव", "dard", "pain", "tightness", "pressure", "angina"]
+    },
+    {
+        "clinical": "Sore Throat / Pharyngitis",
+        "hinglish": "gale mein dard",
+        "body_terms": ["गला", "गले", "gala", "gale", "throat"],
+        "pain_terms": ["दर्द", "खराश", "छिलन", "सूजन", "dard", "pain", "sore", "irritation", "takleef"]
+    },
+    {
+        "clinical": "Back Pain / Lumbago",
+        "hinglish": "kamar dard",
+        "body_terms": ["कमर", "पीठ", "रीढ़", "kamar", "peeth", "back", "spine"],
+        "pain_terms": ["दर्द", "दुख", "खिंचाव", "अकड़न", "dard", "pain", "ache", "spasm", "stiffness"]
+    },
+    {
+        "clinical": "Hand Pain / Arthralgia",
+        "hinglish": "haath mein dard",
+        "body_terms": ["हाथ", "हाथों", "कलाई", "बांह", "अंगुली", "अंगुलियों", "haath", "hath", "hand", "hands", "arm", "arms", "wrist", "finger"],
+        "pain_terms": ["दर्द", "दुख", "सूजन", "चोट", "dard", "pain", "ache", "injury", "swelling", "takleef"]
+    },
+    {
+        "clinical": "Leg Pain / Lower Extremity Pain",
+        "hinglish": "pair mein dard",
+        "body_terms": ["पैर", "पैरों", "टांग", "टांगों", "घुटना", "घुटने", "pair", "taang", "leg", "legs", "knee", "knees", "foot", "feet"],
+        "pain_terms": ["दर्द", "दुख", "सूजन", "चोट", "dard", "pain", "ache", "takleef"]
+    },
+    {
+        "clinical": "Joint Pain / Arthralgia",
+        "hinglish": "jodon mein dard",
+        "body_terms": ["जोड़", "जोड़ों", "jod", "jodon", "joint", "joints"],
+        "pain_terms": ["दर्द", "दुख", "सूजन", "अकड़न", "dard", "pain", "ache", "stiffness"]
+    },
+    {
+        "clinical": "Generalized Body Ache / Myalgia",
+        "hinglish": "badan dard",
+        "body_terms": ["बदन", "शरीर", "badan", "sharir", "body"],
+        "pain_terms": ["दर्द", "दुख", "टूटना", "dard", "pain", "ache"]
+    }
+]
+
+
+def normalize_punctuation(text: str) -> str:
+    """Replaces punctuation characters with spaces and normalizes whitespace."""
+    if not text:
+        return ""
+    cleaned = re.sub(r'[,.।!?\-–—;:()\"\'\\/]', ' ', text)
+    return re.sub(r'\s+', ' ', cleaned).strip()
+
 
 class SymptomMapper:
     def __init__(self):
@@ -85,6 +168,7 @@ class SymptomMapper:
         Scans an entire transcript for symptoms that were explicitly NEGATED (e.g. 'no fever', 'bukhar nahi').
         """
         lower_text = text.lower()
+        norm_text = normalize_punctuation(lower_text)
         sorted_keys = sorted(self.lexicon.keys(), key=len, reverse=True)
         negated_items = []
 
@@ -113,27 +197,100 @@ class SymptomMapper:
     def scan_symptoms(self, text: str) -> List[ClinicalTerm]:
         """
         Scans an entire transcript for known vernacular symptoms in order of utterance.
+        Robustly supports punctuation variations (commas/periods from ASR), anatomical combinations,
+        and localized pain patterns.
         """
         lower_text = text.lower()
+        norm_text = normalize_punctuation(lower_text)
 
-        # Sort keys by length descending to prioritize multi-word phrases over single words (e.g. "sar dard" over "dard")
+        # Sort keys by length descending to prioritize multi-word phrases over single words
         sorted_keys = sorted(self.lexicon.keys(), key=len, reverse=True)
         matched_items = []
 
+        # 1. Direct Lexicon Scanning on raw text and punctuation-normalized text
         for key in sorted_keys:
+            # Try raw lower_text first
             idx = 0
             while True:
                 start = lower_text.find(key, idx)
                 if start == -1:
                     break
                 end = start + len(key)
-                # Avoid overlapping with any already matched longer span and check negation
                 overlap = any(not (end <= s or start >= e) for s, e, _ in matched_items)
                 if not overlap and not self.is_negated(lower_text, start, end):
                     term = self.map_term(key)
                     if term:
                         matched_items.append((start, end, term))
                 idx = start + 1
+
+            # Also try norm_text if not already found
+            idx = 0
+            while True:
+                start = norm_text.find(key, idx)
+                if start == -1:
+                    break
+                end = start + len(key)
+                overlap = any(not (end <= s or start >= e) for s, e, _ in matched_items)
+                if not overlap and not self.is_negated(norm_text, start, end):
+                    term = self.map_term(key)
+                    if term and not any(m[2].clinical == term.clinical for m in matched_items):
+                        matched_items.append((start, end, term))
+                idx = start + 1
+
+        # 2. Composite Anatomical Pain Rule Engine
+        # Handles colloquial multi-word phrasing e.g. "सर, दर्द", "सिर में बहुत तेज दर्द", "कान में दर्द"
+        for rule in ANATOMICAL_PAIN_RULES:
+            # Check if this clinical concept is already matched
+            if any(m[2].clinical.lower() == rule["clinical"].lower() for m in matched_items):
+                continue
+
+            has_body = False
+            earliest_body_pos = len(norm_text)
+            for b in rule["body_terms"]:
+                pos = norm_text.find(b)
+                if pos != -1:
+                    has_body = True
+                    earliest_body_pos = min(earliest_body_pos, pos)
+
+            has_pain = False
+            earliest_pain_pos = len(norm_text)
+            for p in rule["pain_terms"]:
+                pos = norm_text.find(p)
+                if pos != -1:
+                    has_pain = True
+                    earliest_pain_pos = min(earliest_pain_pos, pos)
+
+            if has_body and has_pain:
+                # Ensure the symptom is not negated
+                min_pos = min(earliest_body_pos, earliest_pain_pos)
+                max_pos = max(earliest_body_pos, earliest_pain_pos) + 5
+                if not self.is_negated(norm_text, min_pos, max_pos):
+                    term = ClinicalTerm(
+                        clinical=rule["clinical"],
+                        hinglish=rule["hinglish"],
+                        original=text,
+                        ambiguous=False,
+                        needs_clarification=False
+                    )
+                    matched_items.append((min_pos, max_pos, term))
+
+        # 3. Isolated Pain / Discomfort Fallback
+        # If user explicitly said "दर्द हो रहा है" or "pain hai" without naming a body part yet
+        if not matched_items:
+            pain_keywords = ["दर्द", "dard", "pain", "दुख रहा", "पीड़ा", "तकलीफ", "takleef"]
+            has_isolated_pain = any(p in norm_text for p in pain_keywords)
+            if has_isolated_pain and not self.is_negated(norm_text, 0, len(norm_text)):
+                matched_items.append((
+                    0,
+                    len(norm_text),
+                    ClinicalTerm(
+                        clinical="Generalized Pain / Discomfort",
+                        hinglish="dard",
+                        original=text,
+                        ambiguous=True,
+                        needs_clarification=True
+                    )
+                ))
 
         # Sort by appearance order in the transcript so the first spoken symptom is primary (chief complaint)
         matched_items.sort(key=lambda x: x[0])
@@ -142,7 +299,9 @@ class SymptomMapper:
         seen = set()
         results: List[ClinicalTerm] = []
         for _, _, term in matched_items:
-            if term.clinical not in seen:
+            base_key = term.clinical.split('/')[0].strip().lower()
+            if base_key not in seen and term.clinical not in seen:
+                seen.add(base_key)
                 seen.add(term.clinical)
                 results.append(term)
 

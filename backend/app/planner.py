@@ -17,6 +17,14 @@ FOLLOW_UP_TEMPLATES = {
         "Aapko kya takleef ya pareshani ho rahi hai? Kripya khul kar batayein.",
         "आपको क्या तकलीफ़ या परेशानी हो रही है? कृपया खुलकर बताइए।"
     ),
+    "chief_complaint_turn_fallback": (
+        "Maaf kijiye, main theek se samajh nahi payi. Kripya batayein kya aapko bukhar, sar dard, pet dard, khaansi ya ulti jaisi takleef hai?",
+        "माफ़ कीजिए, मैं समझ नहीं पाई। कृपया बताएं क्या आपको बुखार, सर दर्द, पेट दर्द, खांसी या उल्टी जैसी कोई तकलीफ़ है?"
+    ),
+    "pain_location": (
+        "Ji, dard kis jagah ho raha hai? Jaise sar mein, pet mein, chhati mein ya haath-pair mein?",
+        "जी, दर्द किस जगह हो रहा है? जैसे सर में, पेट में, छाती में या हाथ-पैर में?"
+    ),
     "duration": (
         "Ye takleef kitne din ya ghanton se ho rahi hai?",
         "यह तकलीफ़ कितने दिन या घंटों से हो रही है?"
@@ -60,6 +68,22 @@ SYMPTOM_SPECIFIC_QUESTIONS = {
     "headache": (
         "Sar dard kitne samay se hai, aur kya aankhon mein bhaari pan lag raha hai?",
         "सर दर्द कितने समय से है, और क्या आंखों में भारीपन लग रहा है या उल्टी का मन हो रहा है?"
+    ),
+    "ear": (
+        "Kaan mein dard kitne samay se hai, aur kya sunne mein dikkat ya paani nikal raha hai?",
+        "कान में दर्द कितने समय से है, और क्या सुनने में दिक्कत या पानी निकल रहा है?"
+    ),
+    "dental": (
+        "Daant mein dard kitne din se hai, aur kya thanda-garam lag raha hai ya soojan hai?",
+        "दांत में दर्द कितने दिन से है, और क्या ठंडा-गर्म लग रहा है या सूजन है?"
+    ),
+    "tooth": (
+        "Daant mein dard kitne din se hai, aur kya thanda-garam lag raha hai ya soojan hai?",
+        "दांत में दर्द कितने दिन से है, और क्या ठंडा-गर्म लग रहा है या सूजन है?"
+    ),
+    "eye": (
+        "Aankh mein dard kitne samay se hai, aur kya laalima ya dhundhla dikh raha hai?",
+        "आंख में दर्द कितने समय से है, और क्या लालिमा या धुंधला दिख रहा है?"
     ),
     "abdominal pain": (
         "Pet mein dard kis jagah hai, aur kya ulti ya dast bhi ho rahe hain?",
@@ -141,9 +165,14 @@ class QuestionPlanner:
         """
         subj = soap.S
 
-        # 0. Chief complaint check (Must be identified before inquiring about duration)
+        # 0. Chief complaint check
         if not subj.chief_complaint or not subj.chief_complaint.clinical or subj.chief_complaint.clinical.strip().lower() in ["pending", "none", "—", ""]:
             return "chief_complaint"
+
+        # Check if chief complaint is ambiguous pain needing location disambiguation
+        clin_lower = subj.chief_complaint.clinical.lower()
+        if "generalized pain" in clin_lower or getattr(subj.chief_complaint, "ambiguous", False):
+            return "pain_location"
 
         # 1. Duration check
         if not subj.duration or subj.duration.strip().lower() in ["pending", "none", "—", ""]:
@@ -171,11 +200,23 @@ class QuestionPlanner:
         if not client:
             return None
 
-        if missing_field == "chief_complaint":
+        if missing_field in ["chief_complaint", "chief_complaint_turn_fallback"]:
             prompt = """
 You are Vani, a caring clinical intake assistant in an Indian hospital OPD.
-The patient hasn't specified their primary illness or symptoms yet (or they just greeted).
-Please ask them warmly and politely what symptoms or health trouble they are experiencing today.
+The patient hasn't specified their primary illness or symptoms clearly yet.
+Please ask them warmly and politely what symptoms or health trouble they are experiencing today (e.g. fever, headache, stomach ache, cough).
+
+Rules:
+1. Provide a short, polite, colloquial clarifying question in BOTH Hinglish and Hindi.
+2. Max 15 words per sentence.
+3. No medical advice, no diagnosing, no prescribing.
+4. Output strict JSON: {"hinglish": "...", "hindi": "..."}
+"""
+        elif missing_field == "pain_location":
+            prompt = """
+You are Vani, a caring clinical intake assistant in an Indian hospital OPD.
+The patient reported having pain/dard, but has not specified where it hurts.
+Please ask them where the pain is located (e.g. head, stomach, chest, back, joints).
 
 Rules:
 1. Provide a short, polite, colloquial clarifying question in BOTH Hinglish and Hindi.
@@ -224,14 +265,19 @@ Rules:
         if not missing:
             return None, None
 
+        # Anti-looping: If patient has already spoken (turn_count >= 1) and chief_complaint is still not parsed,
+        # do NOT repeat the initial greeting. Give guided symptom examples.
+        if missing == "chief_complaint" and turn_count >= 1:
+            missing = "chief_complaint_turn_fallback"
+
         # Try Gemini if active
         cc_str = soap.S.chief_complaint.clinical if soap.S.chief_complaint else "symptom"
         ai_question = self.plan_with_gemini(missing, cc_str)
         if ai_question:
             return ai_question
 
-        # Symptom-specific question if duration is missing
-        if missing == "duration" and soap.S.chief_complaint:
+        # Symptom-specific question if duration or severity is missing
+        if missing in ["duration", "severity"] and soap.S.chief_complaint:
             cc_lower = soap.S.chief_complaint.clinical.lower()
             for sym_k, sym_q in SYMPTOM_SPECIFIC_QUESTIONS.items():
                 if sym_k in cc_lower:
@@ -246,4 +292,3 @@ Rules:
 
 
 question_planner = QuestionPlanner()
-
