@@ -23,7 +23,8 @@ import {
   Printer,
   CheckCircle2,
   Pill,
-  FileText
+  FileText,
+  Send
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
@@ -202,6 +203,28 @@ export default function PatientScreen({ onLogout }) {
     return () => cancelAnimationFrame(animId);
   }, [voiceState, frequencyData]);
 
+  // Sync speech language with language preference
+  useEffect(() => {
+    speechService.setLanguage(langPref === 'hi' ? 'hi-IN' : 'en-IN');
+  }, [langPref]);
+
+  const [manualText, setManualText] = useState('');
+
+  const handleManualSubmit = async (e) => {
+    if (e) e.preventDefault();
+    if (!manualText.trim()) return;
+    const textToSend = manualText.trim();
+    setManualText('');
+    setVoiceState('processing');
+    try {
+      await processPatientUtterance(activeCase?.id, textToSend);
+    } catch (err) {
+      console.error('Error processing manual text:', err);
+    } finally {
+      setVoiceState((prev) => (prev === 'processing' ? 'idle' : prev));
+    }
+  };
+
   const handleToggleMic = async () => {
     setSpeechError(null);
 
@@ -209,7 +232,8 @@ export default function PatientScreen({ onLogout }) {
       setVoiceState('listening');
       setLiveInterim('');
 
-      await audioVisualizer.start();
+      // Non-blocking visualizer startup to avoid audio device lockouts
+      audioVisualizer.start().catch((e) => console.warn('Visualizer startup notice:', e));
 
       const started = speechService.start(
         async ({ final, interim }) => {
@@ -257,6 +281,24 @@ export default function PatientScreen({ onLogout }) {
     } else if (voiceState === 'speaking') {
       speechService.stopSpeaking();
       setVoiceState('idle');
+    } else if (voiceState === 'listening') {
+      // User tapped mic button to stop speaking: submit interim text if available
+      speechService.stop();
+      audioVisualizer.stop();
+      const textToSend = liveInterim.trim();
+      setLiveInterim('');
+      if (textToSend) {
+        setVoiceState('processing');
+        try {
+          await processPatientUtterance(activeCase?.id, textToSend);
+        } catch (err) {
+          console.error('Error processing utterance on mic stop:', err);
+        } finally {
+          setVoiceState((prev) => (prev === 'processing' ? 'idle' : prev));
+        }
+      } else {
+        setVoiceState('idle');
+      }
     } else {
       speechService.stop();
       audioVisualizer.stop();
@@ -730,6 +772,29 @@ export default function PatientScreen({ onLogout }) {
             className="w-full max-w-sm h-12 mx-auto"
             aria-label="Live Voice Waveform"
           />
+
+          {/* Quick Speech / Text Input Fallback Bar */}
+          <form
+            onSubmit={handleManualSubmit}
+            className="w-full max-w-sm flex items-center gap-1.5 mt-1 pt-2 border-t border-outline-variant/30"
+          >
+            <input
+              type="text"
+              value={manualText}
+              onChange={(e) => setManualText(e.target.value)}
+              placeholder="या बोलें/टाइप करें (e.g. 3 दिन से तेज बुखार है)..."
+              className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-outline-variant bg-surface-container-low text-on-surface focus:outline-primary placeholder:text-outline/60"
+            />
+            <button
+              type="submit"
+              disabled={!manualText.trim()}
+              className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-40 transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+              title="Send utterance"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>भेजें</span>
+            </button>
+          </form>
         </div>
 
         {/* 4. Bilingual Conversational Speech Stream */}

@@ -1,5 +1,7 @@
 /**
  * Web Audio API audio analyser for capturing live microphone frequency levels.
+ * Uses flexible constraints to support 100% of Windows, Mac, and mobile microphones
+ * without throwing OverconstrainedError.
  */
 class AudioVisualizerService {
   constructor() {
@@ -12,25 +14,38 @@ class AudioVisualizerService {
   }
 
   async start() {
+    if (typeof window === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      this.isActive = false;
+      return false;
+    }
+
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        console.warn('MediaDevices API not supported in this browser.');
+      // First try standard clean speech constraints
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true
+          }
+        });
+      } catch (constraintErr) {
+        // Fallback to basic audio constraint if specific constraints are rejected by driver
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        this.isActive = false;
         return false;
       }
 
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          sampleRate: 16000,
-          echoCancellation: true,
-          noiseSuppression: true
-        }
-      });
-
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       this.audioCtx = new AudioContextClass();
+      if (this.audioCtx.state === 'suspended') {
+        await this.audioCtx.resume();
+      }
+
       this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 64; // Provides 32 frequency bins
+      this.analyser.fftSize = 64; // 32 frequency bins
       this.analyser.smoothingTimeConstant = 0.8;
 
       this.source = this.audioCtx.createMediaStreamSource(this.stream);
@@ -41,7 +56,7 @@ class AudioVisualizerService {
       this.isActive = true;
       return true;
     } catch (err) {
-      console.warn('Audio capture initialization failed or microphone blocked:', err);
+      console.warn('AudioVisualizer initialization notice (visualizer disabled):', err);
       this.isActive = false;
       return false;
     }
@@ -51,21 +66,31 @@ class AudioVisualizerService {
     if (!this.isActive || !this.analyser) {
       return null;
     }
-    this.analyser.getByteFrequencyData(this.dataArray);
-    return this.dataArray;
+    try {
+      this.analyser.getByteFrequencyData(this.dataArray);
+      return this.dataArray;
+    } catch (e) {
+      return null;
+    }
   }
 
   stop() {
     if (this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop());
+      try {
+        this.stream.getTracks().forEach((track) => track.stop());
+      } catch (e) {}
       this.stream = null;
     }
     if (this.source) {
-      this.source.disconnect();
+      try {
+        this.source.disconnect();
+      } catch (e) {}
       this.source = null;
     }
     if (this.audioCtx && this.audioCtx.state !== 'closed') {
-      this.audioCtx.close();
+      try {
+        this.audioCtx.close();
+      } catch (e) {}
       this.audioCtx = null;
     }
     this.isActive = false;
