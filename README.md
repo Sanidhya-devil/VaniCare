@@ -109,14 +109,13 @@ vaniCare/
 
 Start both backend (port 8000) and frontend (port 5173) simultaneously:
 
-```powershell
-# In PowerShell:
+```batch
+# Double-click run.bat (or run-dev.bat) in Windows Explorer!
+# Or in PowerShell:
 .\start-dev.ps1
-
-# Or double-click run-dev.bat in Windows Explorer!
 ```
 
-This performs automated port checks, starts both services, and launches your browser at `http://localhost:5173/?view=split`.
+> **Automated Setup on Fresh Clones:** Double-clicking `run.bat` automatically checks Node.js & Python, auto-installs missing dependencies (`npm install` & virtual environment packages), performs health checks, and opens your browser at `http://localhost:5173/?view=split`.
 
 ---
 
