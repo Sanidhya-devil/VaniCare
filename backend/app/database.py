@@ -220,6 +220,42 @@ async def get_all_sessions() -> List[Dict[str, Any]]:
     return await asyncio.to_thread(_get_all_sessions_sync)
 
 
+def _normalize_clinical_term_dict(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Normalizes persisted ClinicalTerm dicts to expose both backend and frontend keys."""
+    if not raw or not isinstance(raw, dict):
+        return raw
+    term = raw.get("term") or raw.get("clinical")
+    verbatim = raw.get("verbatimHi") or raw.get("verbatimEn") or raw.get("original") or ""
+    return {
+        **raw,
+        "term": term,
+        "clinical": raw.get("clinical") or term,
+        "hinglish": raw.get("hinglish") or "",
+        "original": raw.get("original") or verbatim,
+        "verbatimHi": raw.get("verbatimHi") or verbatim,
+        "verbatimEn": raw.get("verbatimEn") or verbatim,
+        "confidence": raw.get("confidence") or "96% ASR confidence",
+        "timestamp": raw.get("timestamp") or "Live Voice Intake",
+    }
+
+
+def _extract_vitals_list(vitals: Any) -> List[str]:
+    """Formats vitals JSON (list, {'vitals': [...]}, or key-value dict) into display strings."""
+    if isinstance(vitals, list):
+        return [str(v) for v in vitals if v]
+    if isinstance(vitals, dict):
+        if isinstance(vitals.get("vitals"), list):
+            return [str(v) for v in vitals["vitals"] if v]
+        if isinstance(vitals.get("vitals_display"), list):
+            return [str(v) for v in vitals["vitals_display"] if v]
+        return [
+            f"{k.replace('_', ' ').title()}: {v}"
+            for k, v in vitals.items()
+            if k not in ("vitals", "vitals_display") and v
+        ]
+    return []
+
+
 def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
     conn = _get_connection()
     cursor = conn.cursor()
@@ -268,8 +304,10 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
 
     soap = {}
     if soap_row:
-        cc = json.loads(soap_row["chief_complaint_json"]) if soap_row["chief_complaint_json"] else None
-        assoc = json.loads(soap_row["associated_symptoms_json"]) if soap_row["associated_symptoms_json"] else []
+        raw_cc = json.loads(soap_row["chief_complaint_json"]) if soap_row["chief_complaint_json"] else None
+        raw_assoc = json.loads(soap_row["associated_symptoms_json"]) if soap_row["associated_symptoms_json"] else []
+        cc = _normalize_clinical_term_dict(raw_cc)
+        assoc = [_normalize_clinical_term_dict(item) for item in raw_assoc if isinstance(item, dict)]
         meds = json.loads(soap_row["medications_json"]) if soap_row["medications_json"] else []
         allergies = json.loads(soap_row["allergies_json"]) if soap_row["allergies_json"] else []
         vitals = json.loads(soap_row["vitals_json"]) if soap_row["vitals_json"] else {}
@@ -284,7 +322,7 @@ def _get_session_detail_sync(session_id: str) -> Optional[Dict[str, Any]]:
                 "allergies": {"term": ", ".join(allergies) if isinstance(allergies, list) else str(allergies), "original": "Reported"} if allergies else None
             },
             "objective": {
-                "vitals": vitals.get("vitals", []),
+                "vitals": _extract_vitals_list(vitals),
                 "disclaimer": "No clinical exam performed"
             },
             "assessment": {
@@ -372,15 +410,33 @@ async def get_session_detail(session_id: str) -> Optional[Dict[str, Any]]:
     return await asyncio.to_thread(_get_session_detail_sync, session_id)
 
 
-def _save_session_sync(session_id: str, patient_name: str, patient_token: str, patient_mobile: str):
+def _save_session_sync(
+    session_id: str,
+    patient_name: str,
+    patient_token: str,
+    patient_mobile: str,
+    patient_age_sex: str = "30",
+    update_patient: bool = False,
+):
     conn = _get_connection()
     cursor = conn.cursor()
     now = time.time()
 
-    cursor.execute("""
-    INSERT OR IGNORE INTO patients (id, token, name, age_sex, mobile, assigned_doctor, assigned_room)
-    VALUES (?, ?, ?, '30', ?, 'Dr. Rajesh Mehta', 'OPD Room #3');
-    """, (session_id, patient_token, patient_name, patient_mobile))
+    if update_patient:
+        cursor.execute("""
+        INSERT INTO patients (id, token, name, age_sex, mobile, assigned_doctor, assigned_room)
+        VALUES (?, ?, ?, ?, ?, 'Dr. Rajesh Mehta', 'OPD Room #3')
+        ON CONFLICT(id) DO UPDATE SET
+            token = excluded.token,
+            name = excluded.name,
+            age_sex = excluded.age_sex,
+            mobile = excluded.mobile;
+        """, (session_id, patient_token, patient_name, patient_age_sex, patient_mobile))
+    else:
+        cursor.execute("""
+        INSERT OR IGNORE INTO patients (id, token, name, age_sex, mobile, assigned_doctor, assigned_room)
+        VALUES (?, ?, ?, ?, ?, 'Dr. Rajesh Mehta', 'OPD Room #3');
+        """, (session_id, patient_token, patient_name, patient_age_sex, patient_mobile))
 
     cursor.execute("""
     INSERT INTO sessions (id, patient_id, state, triage, triage_title, triage_rationale, confirmed, turn_count, created_at, updated_at)
@@ -397,9 +453,16 @@ def _save_session_sync(session_id: str, patient_name: str, patient_token: str, p
     conn.close()
 
 
-async def save_session(session_id: str, patient_name: str, patient_token: str, patient_mobile: str):
-    """Creates a new patient session record."""
-    await asyncio.to_thread(_save_session_sync, session_id, patient_name, patient_token, patient_mobile)
+async def save_session(
+    session_id: str,
+    patient_name: str,
+    patient_token: str,
+    patient_mobile: str,
+    patient_age_sex: str = "30",
+    update_patient: bool = False,
+):
+    """Creates a new patient session record without clobbering existing DB patients unless requested."""
+    await asyncio.to_thread(_save_session_sync, session_id, patient_name, patient_token, patient_mobile, patient_age_sex, update_patient)
 
 
 def _save_message_sync(session_id: str, sender: str, text_hi: str, text_hinglish: str):
@@ -433,7 +496,11 @@ def _save_soap_sync(session_id: str, soap_dict: Dict[str, Any], triage: str = "r
     assoc_json = json.dumps(subj.get("associated_symptoms", []))
     meds_json = json.dumps(subj.get("medications", []))
     allergies_json = json.dumps(subj.get("allergies", []))
-    vitals_json = json.dumps(obj.get("patient_reported_values", {}))
+    vitals_payload = {
+        **(obj.get("patient_reported_values", {}) or {}),
+        "vitals": obj.get("vitals_display", []),
+    }
+    vitals_json = json.dumps(vitals_payload)
 
     cursor.execute("""
     INSERT INTO soap_cards (session_id, chief_complaint_json, duration, severity, associated_symptoms_json, medications_json, allergies_json, vitals_json, assessment_red_flags, plan, updated_at)

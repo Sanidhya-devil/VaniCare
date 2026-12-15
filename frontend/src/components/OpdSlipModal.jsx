@@ -18,16 +18,8 @@ export default function OpdSlipModal({
   const isEmergency = patientCase.triage === 'emergency';
 
   const rx = prescription || patientCase.prescription || {
-    medicines: [
-      {
-        name: 'Tab. Paracetamol 650mg',
-        dosage: '1 tab',
-        timing: 'TDS (8 hrly)',
-        duration: '3 days',
-        instruction: 'After food / खाने के बाद'
-      }
-    ],
-    clinicalNotes: 'Symptomatic OPD management. Maintain adequate oral hydration.',
+    medicines: [],
+    clinicalNotes: '',
     followUpDays: 3
   };
 
@@ -154,10 +146,10 @@ export default function OpdSlipModal({
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <p>
-                  <strong>Chief Complaint:</strong> {subjective?.chiefComplaint?.term || 'Fever'} ({subjective?.duration || '3 days'})
+                  <strong>Chief Complaint:</strong> {subjective?.chiefComplaint?.term || subjective?.chiefComplaint?.clinical || 'Not recorded'} ({subjective?.duration && subjective.duration !== 'pending' ? subjective.duration : 'Duration unstated'})
                 </p>
                 <p>
-                  <strong>Severity:</strong> {subjective?.severity || 'Moderate'}
+                  <strong>Severity:</strong> {subjective?.severity && subjective.severity !== 'pending' ? subjective.severity : 'Unstated'}
                 </p>
                 <p>
                   <strong>Associated Symptoms:</strong>{' '}
@@ -230,7 +222,11 @@ export default function OpdSlipModal({
               {/* Doctor Digital Stamp Signature */}
               <div className="flex flex-col items-end justify-end text-right">
                 <div className="border border-slate-300 p-2 rounded bg-slate-50/80 text-center w-56">
-                  <span className="text-[10px] text-emerald-800 font-bold block">✓ DIGITALLY SIGNED & VERIFIED</span>
+                  {patientCase.intakeStatus === 'ATTENDED' || patientCase.queueBadge === 'COMPLETED' || Boolean(patientCase.prescription) ? (
+                    <span className="text-[10px] text-emerald-800 font-bold block">✓ DIGITALLY SIGNED &amp; VERIFIED</span>
+                  ) : (
+                    <span className="text-[10px] text-amber-700 font-bold block">PROVISIONAL OPD SLIP (DRAFT)</span>
+                  )}
                   <p className="font-bold text-slate-900 text-xs mt-0.5">{doctorName}</p>
                   <p className="text-[10px] text-slate-600 font-mono">Reg. No: {doctorReg}</p>
                   <p className="text-[9px] text-slate-500 font-mono">{new Date().toLocaleString()}</p>

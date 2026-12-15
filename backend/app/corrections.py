@@ -9,7 +9,7 @@ import re
 from typing import List, Optional, Tuple
 from app.models import Correction
 
-# Markers that indicate a mid-sentence correction
+# Markers that indicate a mid-sentence correction (Latin + Devanagari)
 CORRECTION_MARKERS = [
     "nahi",
     "nahin",
@@ -17,13 +17,17 @@ CORRECTION_MARKERS = [
     "sorry",
     "galat",
     "actually",
+    "matlab",
     "parso nahi",
     "nahi nahi",
+    "नहीं",
+    "गलत",
+    "रुको",
 ]
 
 # Patterns for extractable fields (duration, severity, symptom)
 DURATION_PATTERN = re.compile(
-    r"(\d+\s*(?:din|days?|ghante?|hours?|hafte?|weeks?|mahine?|months?))",
+    r"(\d+\s*(?:din|days?|ghante?|hours?|hafte?|weeks?|mahine?|months?|दिन|घंटे|घण्टे|हफ्ते|महीने))",
     re.IGNORECASE
 )
 
@@ -41,7 +45,7 @@ class SelfCorrectionResolver:
         Locates the index of the first correction marker in the token list.
         """
         for i, token in enumerate(tokens):
-            clean_tok = re.sub(r"[^\w]", "", token.lower())
+            clean_tok = re.sub(r"[^\w\u0900-\u097F]", "", token.lower())
             if clean_tok in CORRECTION_MARKERS:
                 return i
         return None
@@ -86,12 +90,20 @@ class SelfCorrectionResolver:
                 )
                 corrections.append(cor)
 
-                # Reconstruct resolved text: remove obsolete segment before marker
-                resolved_tokens = tokens[:start_before] + [to_val] + tokens[marker_idx + 1:]
+                # Replace the obsolete before-marker duration & marker while preserving surrounding symptoms
+                prefix_clean = DURATION_PATTERN.sub("", window_before)
+                prefix_clean = re.sub(r"(?<![0-9A-Za-z_\u0900-\u097F])(?:se|से)(?![0-9A-Za-z_\u0900-\u097F])", "", prefix_clean, flags=re.IGNORECASE)
+                prefix_clean = re.sub(r"\.{2,}", " ", prefix_clean)
+                prefix_tokens = [t for t in prefix_clean.split() if t.strip()]
+                resolved_tokens = tokens[:start_before] + prefix_tokens + tokens[marker_idx + 1:]
                 resolved_text = " ".join(resolved_tokens)
-                # Clean marker itself from text
                 for m in CORRECTION_MARKERS:
-                    resolved_text = re.sub(r"\b" + re.escape(m) + r"\b", "", resolved_text, flags=re.IGNORECASE)
+                    resolved_text = re.sub(
+                        r"(?<![0-9A-Za-z_\u0900-\u097F])" + re.escape(m) + r"(?![0-9A-Za-z_\u0900-\u097F])",
+                        "",
+                        resolved_text,
+                        flags=re.IGNORECASE,
+                    )
                 resolved_text = re.sub(r"\s+", " ", resolved_text).strip()
                 return resolved_text, corrections
 
@@ -110,6 +122,13 @@ class SelfCorrectionResolver:
                 reason=f"Self-correction resolved: {from_n} -> {to_n}"
             )
             corrections.append(cor)
+
+            prefix_clean = re.sub(r"\b" + re.escape(from_n) + r"\b", "", window_before)
+            prefix_clean = re.sub(r"\.{2,}", " ", prefix_clean)
+            prefix_tokens = [t for t in prefix_clean.split() if t.strip()]
+            resolved_tokens = tokens[:start_before] + prefix_tokens + tokens[marker_idx + 1:]
+            resolved_text = re.sub(r"\s+", " ", " ".join(resolved_tokens)).strip()
+            return resolved_text, corrections
 
         return text, corrections
 

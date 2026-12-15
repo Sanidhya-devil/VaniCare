@@ -26,6 +26,8 @@ export default function AuthScreen({ onNavigate }) {
   const [mobile, setMobile] = useState('9876543210');
   const [otpDigits, setOtpDigits] = useState(['4', '8', '2', '9', '1', '0']);
   const [otpTimer, setOtpTimer] = useState(30);
+  const [otpError, setOtpError] = useState('');
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState(1);
   const [name, setName] = useState('Ramesh Kumar');
   const [age, setAge] = useState('34');
   const [gender, setGender] = useState('Male / पुरुष');
@@ -51,8 +53,10 @@ export default function AuthScreen({ onNavigate }) {
   }, [patientStep, otpTimer]);
 
   const handleSendPatientOtp = () => {
-    if (mobile.length === 10) {
+    if (/^\d{10}$/.test(mobile)) {
       setMobileError(false);
+      setOtpError('');
+      setMaxUnlockedStep((prev) => Math.max(prev, 2));
       setPatientStep(2);
       setOtpTimer(30);
     } else {
@@ -61,6 +65,13 @@ export default function AuthScreen({ onNavigate }) {
   };
 
   const handleVerifyPatientOtp = () => {
+    const code = otpDigits.join('');
+    if (!/^\d{6}$/.test(code)) {
+      setOtpError('Please enter all 6 numeric OTP digits.');
+      return;
+    }
+    setOtpError('');
+    setMaxUnlockedStep(3);
     setPatientStep(3);
   };
 
@@ -100,6 +111,14 @@ export default function AuthScreen({ onNavigate }) {
   };
 
   const handleDoctorLogin = () => {
+    if (!doctorEmail.trim() || !doctorPassword.trim()) {
+      setDoctorError('Please enter physician email and password.');
+      return;
+    }
+    if (!isDoctorVerified) {
+      setDoctorError('Please verify your Medical Council registration first.');
+      return;
+    }
     loginDoctor({
       name: 'Dr. Rajesh Mehta',
       regNumber,
@@ -157,10 +176,10 @@ export default function AuthScreen({ onNavigate }) {
               <ShieldCheck className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
               <div>
                 <p className="font-label text-label-lg text-white font-semibold">
-                  ABDM &amp; DPDP Act Ephemeral Privacy
+                  SQLite WAL + DPDP Act Purge
                 </p>
                 <p className="font-body text-body-sm text-slate-400">
-                  Zero disk storage. State lives in RAM and purges upon clinic consultation handoff.
+                  Persistent hospital queue with 1-click DPDP Act 2023 record purge upon consultation handoff.
                 </p>
               </div>
             </li>
@@ -182,7 +201,7 @@ export default function AuthScreen({ onNavigate }) {
                   Zero-Jargon Patient Kiosk
                 </p>
                 <p className="font-body text-body-sm text-slate-400">
-                  Accessible waiting-room tablet interface with 8-symptom touch fallback grid.
+                  Accessible waiting-room tablet interface with 11-symptom touch fallback grid.
                 </p>
               </div>
             </li>
@@ -215,10 +234,10 @@ export default function AuthScreen({ onNavigate }) {
                   className={`py-2.5 px-gutter-md rounded-lg flex items-center justify-center gap-gutter-sm transition-all font-label text-label-lg ${
                     role === 'patient'
                       ? 'bg-white text-slate-900 shadow-sm font-bold'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-slate-100 hover:text-white hover:bg-slate-800/80'
                   }`}
                 >
-                  <User className={`w-4 h-4 ${role === 'patient' ? 'text-emerald-600' : ''}`} />
+                  <User className={`w-4 h-4 ${role === 'patient' ? 'text-emerald-600' : 'text-slate-200'}`} />
                   <span>Patient (रोगी)</span>
                 </button>
                 <button
@@ -229,10 +248,10 @@ export default function AuthScreen({ onNavigate }) {
                   className={`py-2.5 px-gutter-md rounded-lg flex items-center justify-center gap-gutter-sm transition-all font-label text-label-lg ${
                     role === 'doctor'
                       ? 'bg-white text-slate-900 shadow-sm font-bold'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-slate-100 hover:text-white hover:bg-slate-800/80'
                   }`}
                 >
-                  <Stethoscope className={`w-4 h-4 ${role === 'doctor' ? 'text-emerald-600' : ''}`} />
+                  <Stethoscope className={`w-4 h-4 ${role === 'doctor' ? 'text-emerald-600' : 'text-slate-200'}`} />
                   <span>Doctor (चिकित्सक)</span>
                 </button>
               </div>
@@ -264,10 +283,11 @@ export default function AuthScreen({ onNavigate }) {
                   <span className="flex-1 h-px bg-outline-variant" />
                   <button
                     type="button"
-                    onClick={() => setPatientStep(2)}
+                    disabled={maxUnlockedStep < 2}
+                    onClick={() => maxUnlockedStep >= 2 && setPatientStep(2)}
                     className={`flex items-center gap-gutter-xs font-label text-label-md ${
                       patientStep >= 2 ? 'text-primary font-bold' : 'text-on-surface-variant'
-                    }`}
+                    } ${maxUnlockedStep < 2 ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-mono-sm ${
@@ -285,10 +305,11 @@ export default function AuthScreen({ onNavigate }) {
                   <span className="flex-1 h-px bg-outline-variant" />
                   <button
                     type="button"
-                    onClick={() => setPatientStep(3)}
+                    disabled={maxUnlockedStep < 3}
+                    onClick={() => maxUnlockedStep >= 3 && setPatientStep(3)}
                     className={`flex items-center gap-gutter-xs font-label text-label-md ${
                       patientStep === 3 ? 'text-primary font-bold' : 'text-on-surface-variant'
-                    }`}
+                    } ${maxUnlockedStep < 3 ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-mono-sm ${
@@ -398,20 +419,29 @@ export default function AuthScreen({ onNavigate }) {
                         {otpDigits.map((digit, idx) => (
                           <input
                             key={idx}
+                            id={`patient-otp-${idx}`}
+                            name={`otp-${idx}`}
+                            aria-label={`OTP digit ${idx + 1}`}
                             type="text"
                             inputMode="numeric"
                             maxLength={1}
                             value={digit}
                             onChange={(e) => {
-                              const val = e.target.value.slice(-1);
+                              const val = e.target.value.replace(/\D/g, '').slice(-1);
                               const next = [...otpDigits];
                               next[idx] = val;
                               setOtpDigits(next);
+                              setOtpError('');
                             }}
                             className="h-13 w-full text-center rounded-xl bg-surface-container-lowest border border-outline-variant font-mono text-headline-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none tabular-nums font-bold"
                           />
                         ))}
                       </div>
+                      {otpError && (
+                        <p role="alert" className="font-body text-body-sm text-error">
+                          {otpError}
+                        </p>
+                      )}
 
                       <div className="flex items-center justify-between pt-gutter-xs">
                         <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
@@ -526,7 +556,13 @@ export default function AuthScreen({ onNavigate }) {
 
             {/* PANEL 2: DOCTOR AUTH & NMC VERIFICATION */}
             {role === 'doctor' && (
-              <div className="flex flex-col gap-gutter-lg animate-bubble">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleDoctorLogin();
+                }}
+                className="flex flex-col gap-gutter-lg animate-bubble"
+              >
                 <div>
                   <h2 className="font-headline text-headline-md text-on-surface font-bold">
                     Physician Sign-In &amp; NMC Check
@@ -538,25 +574,31 @@ export default function AuthScreen({ onNavigate }) {
 
                 {/* Email & Password */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                  <label className="flex flex-col gap-gutter-xs">
+                  <label htmlFor="doctor-email" className="flex flex-col gap-gutter-xs">
                     <span className="font-label text-label-md text-on-surface font-semibold">
                       Physician Email
                     </span>
                     <input
+                      id="doctor-email"
+                      name="email"
                       type="email"
+                      autoComplete="username"
                       value={doctorEmail}
                       onChange={(e) => setDoctorEmail(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                     />
                   </label>
 
-                  <label className="flex flex-col gap-gutter-xs">
+                  <label htmlFor="doctor-password" className="flex flex-col gap-gutter-xs">
                     <span className="font-label text-label-md text-on-surface font-semibold">
                       Password
                     </span>
                     <div className="relative flex items-center">
                       <input
+                        id="doctor-password"
+                        name="password"
                         type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
                         value={doctorPassword}
                         onChange={(e) => setDoctorPassword(e.target.value)}
                         className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
@@ -700,20 +742,12 @@ export default function AuthScreen({ onNavigate }) {
                     >
                       Quick Demo Doctor Bypass
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRegNumber('12');
-                        setIsDoctorVerified(false);
-                        setDoctorError('Invalid license: Registration not found in NMC database');
-                      }}
-                      className="font-body text-body-sm text-on-surface-variant hover:text-error"
-                    >
-                      Test Invalid State
-                    </button>
+                    <span className="font-mono text-label-xs text-outline">
+                      NMC Sandbox Auth
+                    </span>
                   </div>
                 </div>
-              </div>
+              </form>
             )}
           </section>
         </div>

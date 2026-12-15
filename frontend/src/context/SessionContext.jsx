@@ -344,7 +344,7 @@ export const CLINICAL_CASES = [
   }
 ];
 
-export function SessionProvider({ children }) {
+export function SessionProvider({ children, activeView = 'auth' }) {
   const { currentUser } = useAuth();
   const [cases, setCases] = useState(CLINICAL_CASES);
   const [activeCaseId, setActiveCaseId] = useState(() => {
@@ -357,14 +357,42 @@ export function SessionProvider({ children }) {
   const [calledPatient, setCalledPatient] = useState(null);
 
   const wsClientRef = useRef(null);
-  const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0];
+  const casesRef = useRef(cases);
+  const syncedSessionIdsRef = useRef(new Set());
+  const purgedIdsRef = useRef(new Set());
+  useEffect(() => {
+    casesRef.current = cases;
+  }, [cases]);
+  const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0] || null;
+
+  const syncSessionToBackend = useCallback(async (caseObj) => {
+    if (!caseObj?.id || purgedIdsRef.current.has(caseObj.id) || syncedSessionIdsRef.current.has(caseObj.id)) {
+      return;
+    }
+    syncedSessionIdsRef.current.add(caseObj.id);
+    try {
+      await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: caseObj.id,
+          patient_name: caseObj.name,
+          patient_token: caseObj.token,
+          patient_mobile: caseObj.mobile,
+          patient_age_sex: caseObj.ageSex || '30'
+        })
+      });
+    } catch {
+      syncedSessionIdsRef.current.delete(caseObj.id);
+    }
+  }, []);
 
   // Fetch persisted cases from SQLite database on mount if backend is online
   useEffect(() => {
     let isMounted = true;
     async function loadPersistedSessions() {
       try {
-        const res = await fetch("http://localhost:8000/api/sessions");
+        const res = await fetch('/api/sessions');
         if (res.ok) {
           const dbCases = await res.json();
           if (isMounted && Array.isArray(dbCases) && dbCases.length > 0) {
@@ -380,7 +408,13 @@ export function SessionProvider({ children }) {
               auditFeed: Array.isArray(c.auditFeed) ? c.auditFeed : [],
               readBackText: c.readBackText || `${c.name || 'मरीज़'} जी, क्या आपकी तकलीफ़ की जानकारी सही है?`
             }));
-            setCases(normalized);
+            setCases((prev) => {
+              const dbIds = new Set(normalized.map((item) => item.id));
+              const localOnly = prev.filter(
+                (item) => !dbIds.has(item.id) && (item.id === currentUser?.id || item.intakeStatus === 'IN_PROGRESS')
+              );
+              return [...localOnly, ...normalized];
+            });
             console.log(`[VaniCare DB] Loaded ${normalized.length} persistent sessions from SQLite`);
           }
         }
@@ -392,7 +426,7 @@ export function SessionProvider({ children }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // BroadcastChannel for cross-tab sync (Doctor <-> Patient screens)
   useEffect(() => {
@@ -439,6 +473,8 @@ export function SessionProvider({ children }) {
           }
         } else if (type === "CALL_PATIENT") {
           setCalledPatient(payload);
+        } else if (type === "DELETE_SESSION") {
+          setCases((prev) => prev.filter((c) => c.id !== payload.caseId));
         }
       };
       setSyncChannel(channel);
@@ -502,7 +538,7 @@ export function SessionProvider({ children }) {
     });
 
     try {
-      await fetch(`http://localhost:8000/api/sessions/${caseId}/prescription`, {
+      await fetch(`/api/sessions/${caseId}/prescription`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -535,7 +571,7 @@ export function SessionProvider({ children }) {
     });
 
     try {
-      await fetch(`http://localhost:8000/api/sessions/${caseId}/complete`, {
+      await fetch(`/api/sessions/${caseId}/complete`, {
         method: "POST"
       });
     } catch (e) {
@@ -546,6 +582,28 @@ export function SessionProvider({ children }) {
       setActiveCaseId(nextCaseId);
     }
   }, [syncChannel]);
+
+  const deleteSession = useCallback(async (caseId) => {
+    if (!caseId) return;
+    purgedIdsRef.current.add(caseId);
+    syncedSessionIdsRef.current.delete(caseId);
+    setCases((prev) => {
+      const remaining = prev.filter((c) => c.id !== caseId);
+      if (activeCaseId === caseId) {
+        setActiveCaseId(remaining[0]?.id || "");
+      }
+      return remaining;
+    });
+    syncChannel?.postMessage({
+      type: "DELETE_SESSION",
+      payload: { caseId }
+    });
+    try {
+      await fetch(`/api/sessions/${caseId}`, { method: "DELETE" });
+    } catch (e) {
+      console.warn("Backend delete fallback:", e);
+    }
+  }, [activeCaseId, syncChannel]);
 
   const callPatient = useCallback((patientCase, doctorName = "Dr. Rajesh Mehta", room = "OPD Room #3") => {
     const payload = {
@@ -572,17 +630,19 @@ export function SessionProvider({ children }) {
   const initPatientSession = useCallback((patientUser) => {
     if (!patientUser) return null;
     const pId = patientUser.id || `OPD-${Math.floor(105 + Math.random() * 890)}`;
+    purgedIdsRef.current.delete(pId);
     const pToken = patientUser.token || `#${pId.replace('OPD-', '')}`;
     const pName = patientUser.name || "मरीज़ (Patient)";
     const pMobile = patientUser.mobile || "+91 98765 00000";
     const pAgeSex = `${patientUser.age || 34}${patientUser.gender?.includes('Female') ? 'F' : 'M'}`;
 
     // If case already exists in memory with clean messages, activate it
-    const existing = cases.find((c) => c.id === pId);
+    const existing = casesRef.current.find((c) => c.id === pId);
     if (existing) {
       setActiveCaseId(pId);
       setSelectedTiles([]);
       setReadBackStatus("pending");
+      syncSessionToBackend(existing);
       return existing;
     }
 
@@ -634,12 +694,13 @@ export function SessionProvider({ children }) {
     setActiveCaseId(pId);
     setReadBackStatus("pending");
     setSelectedTiles([]);
+    syncSessionToBackend(newCase);
     syncChannel?.postMessage({
       type: "SELECT_CASE",
       payload: { id: pId }
     });
     return newCase;
-  }, [cases, syncChannel]);
+  }, [syncChannel, syncSessionToBackend]);
 
   /**
    * Initializes a completely fresh patient voice intake session
@@ -699,17 +760,18 @@ export function SessionProvider({ children }) {
     setActiveCaseId(newId);
     setReadBackStatus("pending");
     setSelectedTiles([]);
+    syncSessionToBackend(newCase);
     syncChannel?.postMessage({
       type: "SELECT_CASE",
       payload: { id: newId }
     });
     speechService.speak(`नमस्ते ${pName && !pName.includes("मरीज़") ? pName + " जी" : ""}! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।`, "hi-IN");
     return newCase;
-  }, [currentUser, syncChannel]);
+  }, [currentUser, syncChannel, syncSessionToBackend]);
 
-  // Synchronize activeCase with logged in patient
+  // Synchronize activeCase with logged in patient (skip if explicitly purged in this session)
   useEffect(() => {
-    if (currentUser?.role === 'patient' && currentUser.id) {
+    if (currentUser?.role === 'patient' && currentUser.id && !purgedIdsRef.current.has(currentUser.id)) {
       const match = cases.find((c) => c.id === currentUser.id);
       if (match) {
         if (activeCaseId !== currentUser.id) {
@@ -721,9 +783,12 @@ export function SessionProvider({ children }) {
     }
   }, [currentUser, initPatientSession, cases, activeCaseId]);
 
-  // Connect to FastAPI WebSocket for the active case
+  // Connect to FastAPI WebSocket for the active case when outside the login screen
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !activeCaseId || activeView === "auth") {
+      setWsConnected(false);
+      return;
+    }
 
     const client = new VaniCareWebSocketClient(activeCaseId);
 
@@ -746,15 +811,17 @@ export function SessionProvider({ children }) {
       if (!data) return;
       const textHi = data.hi || data.hindi || "नमस्ते! बताइए क्या तकलीफ़ है?";
       const textEn = data.hinglish || data.assistant_text || data.en || "Namaste! Batayein kya takleef hai?";
+      const isWelcomeGreeting = textHi.includes("वाणी हूँ") || textEn.includes("Main Vani hoon");
 
-      // Deduplicate welcome greeting if already present in messages
+      const currentTarget = casesRef.current.find((c) => c.id === activeCaseId);
+      if (isWelcomeGreeting && currentTarget && (currentTarget.messages || []).length > 0) {
+        return;
+      }
+
       setCases((prev) =>
         prev.map((c) => {
           if (c.id !== activeCaseId) return c;
-          const hasWelcome = (c.messages || []).some(
-            (m) => m.id === "m-welcome" || (m.sender === "ai" && (m.hi?.includes("वाणी हूँ") || m.hi?.includes("नमस्ते")))
-          );
-          if (hasWelcome && c.messages.length === 1) {
+          if (isWelcomeGreeting && (c.messages || []).length > 0) {
             return c;
           }
           const aiMsg = {
@@ -773,13 +840,38 @@ export function SessionProvider({ children }) {
       }
     });
 
-    client.on("soap_update", (packet) => {
-      if (!packet) return;
-      const soapData = packet.data || packet;
-      const incomingReadBack = packet.read_back_text;
+    client.on("soap_update", (soapPayload, fullPacket) => {
+      if (!soapPayload) return;
+      const soapData = soapPayload.data || soapPayload;
+      const incomingReadBack = fullPacket?.read_back_text || soapPayload.read_back_text;
+      const toUiTerm = (t, fallback) => {
+        if (!t) return fallback || null;
+        const verbatim = t.verbatimHi || t.verbatimEn || t.verbatim || t.original || "";
+        return {
+          term: t.clinical || t.term || fallback?.term || "Symptom",
+          hinglish: t.hinglish || fallback?.hinglish || "",
+          verbatimHi: verbatim || fallback?.verbatimHi || "",
+          verbatimEn: verbatim || fallback?.verbatimEn || "",
+          confidence: t.confidence
+            ? (typeof t.confidence === "string" ? t.confidence : `${Math.round(t.confidence * 100)}% ASR confidence`)
+            : (fallback?.confidence || "96% ASR confidence"),
+          timestamp: t.timestamp || "Live Turn"
+        };
+      };
+
       setCases((prev) =>
         prev.map((c) => {
           if (c.id !== activeCaseId) return c;
+          const nextCc = soapData.S?.chief_complaint
+            ? toUiTerm(soapData.S.chief_complaint, c.soap.subjective.chiefComplaint)
+            : c.soap.subjective.chiefComplaint;
+          const nextAssoc = Array.isArray(soapData.S?.associated_symptoms)
+            ? soapData.S.associated_symptoms.map((sym) => toUiTerm(sym))
+            : c.soap.subjective.associatedSymptoms;
+          const nextVitals = Array.isArray(soapData.O?.vitals_display) && soapData.O.vitals_display.length > 0
+            ? soapData.O.vitals_display
+            : c.soap.objective.vitals;
+
           return {
             ...c,
             readBackText: incomingReadBack || c.readBackText,
@@ -787,18 +879,11 @@ export function SessionProvider({ children }) {
               ...c.soap,
               subjective: {
                 ...c.soap.subjective,
-                chiefComplaint: soapData.S?.chief_complaint
-                  ? {
-                      term: soapData.S.chief_complaint.clinical || c.soap.subjective.chiefComplaint?.term,
-                      hinglish: soapData.S.chief_complaint.hinglish || c.soap.subjective.chiefComplaint?.hinglish,
-                      verbatimHi: soapData.S.chief_complaint.verbatim || c.soap.subjective.chiefComplaint?.verbatimHi,
-                      verbatimEn: soapData.S.chief_complaint.verbatim || c.soap.subjective.chiefComplaint?.verbatimEn,
-                      confidence: `${Math.round((soapData.S.chief_complaint.confidence || 0.95) * 100)}% ASR confidence`,
-                      timestamp: "Live Turn"
-                    }
-                  : c.soap.subjective.chiefComplaint,
+                chiefComplaint: nextCc,
                 duration: soapData.S?.duration || c.soap.subjective.duration,
+                durationBadge: soapData.S?.duration_audit_tag || c.soap.subjective.durationBadge,
                 severity: soapData.S?.severity || c.soap.subjective.severity,
+                associatedSymptoms: nextAssoc,
                 medications: soapData.S?.medications?.length
                   ? { term: soapData.S.medications.join(", "), original: "Reported" }
                   : c.soap.subjective.medications,
@@ -806,11 +891,17 @@ export function SessionProvider({ children }) {
                   ? { term: soapData.S.allergies.join(", "), original: "Reported" }
                   : c.soap.subjective.allergies
               },
+              objective: {
+                ...c.soap.objective,
+                vitals: nextVitals,
+                disclaimer: soapData.O?.note || c.soap.objective.disclaimer
+              },
               assessment: {
                 ...c.soap.assessment,
                 triageLevel: soapData.A?.urgency ? `${soapData.A.urgency.toUpperCase()} TRIAGE` : c.soap.assessment.triageLevel,
                 redFlags: soapData.A?.reason || c.soap.assessment.redFlags
-              }
+              },
+              plan: soapData.P || c.soap.plan
             }
           };
         })
@@ -866,13 +957,19 @@ export function SessionProvider({ children }) {
       }
     });
 
-    client.connect();
-    wsClientRef.current = client;
+    const connectTimer = setTimeout(() => {
+      client.connect();
+      wsClientRef.current = client;
+    }, 50);
 
     return () => {
+      clearTimeout(connectTimer);
       client.disconnect();
+      if (wsClientRef.current === client) {
+        wsClientRef.current = null;
+      }
     };
-  }, [activeCaseId, addMessage]);
+  }, [activeCaseId, activeView, addMessage]);
 
   const selectCase = (caseId) => {
     setActiveCaseId(caseId);
@@ -1091,7 +1188,7 @@ export function SessionProvider({ children }) {
     }
     // 22. General Responsive Follow-Up (Anti-Looping)
     else {
-      const activeObj = cases.find((c) => c.id === caseId);
+      const activeObj = casesRef.current.find((c) => c.id === caseId);
       const existingCc = activeObj?.soap?.subjective?.chiefComplaint?.term;
       if (!existingCc && !detectedComplaint) {
         replyHi = "माफ़ कीजिए, मैं ठीक से समझ नहीं पाई। क्या आपको बुखार, सर दर्द, पेट दर्द, खांसी या उल्टी जैसी कोई तकलीफ़ है? (या नीचे दिए गए लक्षणों को छूकर चुनें)";
@@ -1275,19 +1372,15 @@ export function SessionProvider({ children }) {
       value={{
         cases,
         activeCase,
-        activeCaseId,
         selectCase,
-        addMessage,
-        updateSoap,
         readBackStatus,
-        setReadBack,
         selectedTiles,
-        addTile,
         wsConnected,
         calledPatient,
         clearCalledPatient,
         savePrescription,
         completeConsultation,
+        deleteSession,
         callPatient,
         startNewPatientSession,
         initPatientSession,

@@ -6,7 +6,9 @@
 export class VaniCareWebSocketClient {
   constructor(sessionId, options = {}) {
     this.sessionId = sessionId;
-    this.url = options.url || `ws://${window.location.hostname}:8000/ws/${sessionId}`;
+    const wsProtocol = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsHost = typeof window !== 'undefined' ? window.location.host : 'localhost:5173';
+    this.url = options.url || `${wsProtocol}//${wsHost}/ws/${sessionId}`;
     this.ws = null;
     this.listeners = new Map();
     this.reconnectAttempts = 0;
@@ -29,7 +31,7 @@ export class VaniCareWebSocketClient {
           const payload = JSON.parse(event.data);
           this.emit('message', payload);
           if (payload.type) {
-            this.emit(payload.type, payload.data || payload);
+            this.emit(payload.type, payload.data || payload, payload);
           }
         } catch (e) {
           console.warn('Non-JSON WebSocket frame received:', event.data);
@@ -83,8 +85,22 @@ export class VaniCareWebSocketClient {
   disconnect() {
     this.isManualClose = true;
     if (this.ws) {
-      this.ws.close();
+      const ws = this.ws;
       this.ws = null;
+      if (ws.readyState === WebSocket.CONNECTING) {
+        ws.onopen = () => {
+          try {
+            ws.close();
+          } catch {}
+        };
+        ws.onerror = null;
+        ws.onmessage = null;
+        ws.onclose = null;
+      } else if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.close();
+        } catch {}
+      }
     }
   }
 }

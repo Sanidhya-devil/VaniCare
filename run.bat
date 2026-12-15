@@ -4,8 +4,6 @@ echo ============================================================
 echo           VaniCare Voice-First OPD Clinical System
 echo ============================================================
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start-dev.ps1"
-if %ERRORLEVEL% NEQ 0 (
     echo.
     echo ============================================================
     echo [ERROR] Launcher exited with code %ERRORLEVEL%.
@@ -13,4 +11,4 @@ if %ERRORLEVEL% NEQ 0 (
     echo ============================================================
     echo.
     pause
-)
+     

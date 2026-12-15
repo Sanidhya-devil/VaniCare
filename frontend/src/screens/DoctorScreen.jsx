@@ -8,7 +8,6 @@ import {
   History,
   FileJson,
   Printer,
-  RotateCcw,
   Info,
   Volume2,
   Check,
@@ -18,17 +17,11 @@ import {
   MessageSquare,
   X,
   Copy,
-  ChevronRight,
   ShieldAlert,
-  Pill,
   Plus,
   Trash2,
-  QrCode,
-  FileText,
-  Send,
   CheckCircle2,
   Maximize2,
-  Minimize2,
   Search,
   User,
   Bot
@@ -47,7 +40,20 @@ const COMMON_OPD_MEDS = [
   { name: 'Tab. Combiflam (Ibuprofen+PCM)', dosage: '1 tab', timing: 'SOS (If severe pain)', duration: '2 days', instruction: 'After food / दर्द होने पर' }
 ];
 
-export default function DoctorScreen({ onLogout }) {
+function formatMessageTime(ts) {
+  if (!ts) return '';
+  if (typeof ts === 'number' || /^\d+(\.\d+)?$/.test(String(ts))) {
+    const num = Number(ts);
+    const ms = num < 1e12 ? num * 1000 : num;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  return String(ts);
+}
+
+export default function DoctorScreen({ onLogout, compact = false }) {
   const { currentUser, logout } = useAuth();
   const {
     cases,
@@ -55,6 +61,7 @@ export default function DoctorScreen({ onLogout }) {
     selectCase,
     savePrescription,
     completeConsultation,
+    deleteSession,
     callPatient
   } = useSession();
 
@@ -84,7 +91,7 @@ export default function DoctorScreen({ onLogout }) {
   const [newMed, setNewMed] = useState({
     name: '',
     dosage: '1 tab',
-    timing: 'TDS',
+    timing: 'TDS (Thrice daily)',
     duration: '3 days',
     instruction: 'After food'
   });
@@ -102,9 +109,10 @@ export default function DoctorScreen({ onLogout }) {
   const auditFeed = activeCase?.auditFeed || [];
   const messages = activeCase?.messages || [];
 
-  const doctorName = currentUser?.name || 'Dr. Rajesh Mehta, MD';
-  const doctorReg = currentUser?.regNumber || 'MCI-2018-847291';
-  const doctorCouncil = currentUser?.council || 'Delhi Medical Council';
+  const isDoctorIdentity = currentUser?.role === 'doctor';
+  const doctorName = isDoctorIdentity ? currentUser.name : 'Dr. Rajesh Mehta, MD';
+  const doctorReg = isDoctorIdentity ? (currentUser.regNumber || 'MCI-2018-847291') : 'MCI-2018-847291';
+  const doctorCouncil = isDoctorIdentity ? (currentUser.council || 'Delhi Medical Council') : 'Delhi Medical Council';
 
   const isEmergency = activeCase?.triage === 'emergency';
   const isUrgent = activeCase?.triage === 'urgent';
@@ -147,6 +155,7 @@ export default function DoctorScreen({ onLogout }) {
     }
     setIsPrescriptionSaved(false);
     setPatientCalledSuccess(false);
+    setActivePopover(null);
   }, [activeCase?.id, activeCase?.prescription, isEmergency, subjective?.chiefComplaint?.term]);
 
   const urgencyStyles = isEmergency
@@ -187,7 +196,7 @@ export default function DoctorScreen({ onLogout }) {
     e.preventDefault();
     if (!newMed.name.trim()) return;
     setMedicines((prev) => [...prev, { ...newMed }]);
-    setNewMed({ name: '', dosage: '1 tab', timing: 'TDS', duration: '3 days', instruction: 'After food' });
+    setNewMed({ name: '', dosage: '1 tab', timing: 'TDS (Thrice daily)', duration: '3 days', instruction: 'After food' });
   };
 
   const handleRemoveMed = (index) => {
@@ -195,6 +204,7 @@ export default function DoctorScreen({ onLogout }) {
   };
 
   const handleSavePrescription = async () => {
+    if (!activeCase?.id) return;
     await savePrescription(activeCase.id, {
       medicines,
       clinicalNotes,
@@ -205,12 +215,14 @@ export default function DoctorScreen({ onLogout }) {
   };
 
   const handleCallCurrentPatient = () => {
+    if (!activeCase?.id) return;
     callPatient(activeCase, doctorName, 'OPD Room #3');
     setPatientCalledSuccess(true);
     setTimeout(() => setPatientCalledSuccess(false), 3500);
   };
 
   const handleSignAndCallNext = async () => {
+    if (!activeCase?.id) return;
     // 1. Save prescription
     await savePrescription(activeCase.id, {
       medicines,
@@ -233,7 +245,7 @@ export default function DoctorScreen({ onLogout }) {
     }
   };
 
-  const jsonPayload = JSON.stringify(
+  const jsonPayload = activeCase ? JSON.stringify(
     {
       consultationId: activeCase.id,
       patient: `${activeCase.name}, ${activeCase.ageSex}`,
@@ -244,12 +256,12 @@ export default function DoctorScreen({ onLogout }) {
       triageRationale: activeCase.triageRationale,
       soapNote: {
         Subjective: {
-          ChiefComplaint: subjective?.chiefComplaint?.term,
+          ChiefComplaint: subjective?.chiefComplaint?.term || subjective?.chiefComplaint?.clinical,
           Duration: subjective?.duration,
           DurationCorrectionAudit: subjective?.durationBadge,
           Severity: subjective?.severity,
           AssociatedSymptoms: subjective?.associatedSymptoms?.map(
-            (s) => `${s.term} [${s.hinglish}]`
+            (s) => `${s.term || s.clinical} [${s.hinglish}]`
           ),
           Medications: subjective?.medications?.term,
           Allergies: subjective?.allergies?.term
@@ -273,12 +285,16 @@ export default function DoctorScreen({ onLogout }) {
     },
     null,
     2
-  );
+  ) : '{}';
 
-  const handleCopyJson = () => {
-    navigator.clipboard.writeText(jsonPayload);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard?.writeText(jsonPayload);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.warn('Clipboard copy failed:', err);
+    }
   };
 
   // Auto-scroll inline transcript within container only (prevents window scrolling)
@@ -295,7 +311,7 @@ export default function DoctorScreen({ onLogout }) {
     prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
 
-  const handleCopyTranscript = () => {
+  const handleCopyTranscript = async () => {
     if (!messages.length) return;
     const text = messages
       .map((m, idx) => {
@@ -303,9 +319,13 @@ export default function DoctorScreen({ onLogout }) {
         return `${idx + 1}. ${sender}\n   Hindi: ${m.hi || ''}\n   English/Hinglish: ${m.en || m.hinglish || ''}`;
       })
       .join('\n\n');
-    navigator.clipboard.writeText(text);
-    setCopiedTranscript(true);
-    setTimeout(() => setCopiedTranscript(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedTranscript(true);
+      setTimeout(() => setCopiedTranscript(false), 2000);
+    } catch (err) {
+      console.warn('Transcript clipboard copy failed:', err);
+    }
   };
 
   const filteredMessages = messages.filter((m) => {
@@ -318,6 +338,33 @@ export default function DoctorScreen({ onLogout }) {
       (m.sender && m.sender.toLowerCase().includes(q))
     );
   });
+
+  if (!activeCase) {
+    return (
+      <div className="min-h-screen bg-surface flex flex-col justify-between">
+        <header className="bg-slate-900 text-white border-b border-slate-800 px-gutter-md md:px-gutter-xl py-3 shadow-md">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <span className="font-headline text-title-md font-bold text-white">VaniCare OPD · {doctorName}</span>
+            <button
+              type="button"
+              onClick={() => { logout(); if (onLogout) onLogout(); }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-label-sm font-semibold"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Exit</span>
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+          <Users className="w-12 h-12 text-outline" />
+          <h2 className="font-headline text-title-lg font-bold text-on-surface">OPD Queue Empty</h2>
+          <p className="text-body-sm text-on-surface-variant max-w-md">
+            All patient records have been purged or no intake sessions are queued yet.
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-between">
@@ -392,7 +439,34 @@ export default function DoctorScreen({ onLogout }) {
             const isUrg = c.triage === 'urgent';
             const isAttended = c.intakeStatus === 'ATTENDED' || c.queueBadge === 'COMPLETED';
 
-            return (
+            if (!activeCase) {
+    return (
+      <div className="min-h-screen bg-surface flex flex-col justify-between">
+        <header className="bg-slate-900 text-white border-b border-slate-800 px-gutter-md md:px-gutter-xl py-3 shadow-md">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <span className="font-headline text-title-md font-bold text-white">VaniCare OPD · {doctorName}</span>
+            <button
+              type="button"
+              onClick={() => { logout(); if (onLogout) onLogout(); }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-label-sm font-semibold"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Exit</span>
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+          <Users className="w-12 h-12 text-outline" />
+          <h2 className="font-headline text-title-lg font-bold text-on-surface">OPD Queue Empty</h2>
+          <p className="text-body-sm text-on-surface-variant max-w-md">
+            All patient records have been purged or no intake sessions are queued yet.
+          </p>
+        </main>
+      </div>
+    );
+  }
+
+  return (
               <button
                 key={c.id}
                 type="button"
@@ -505,6 +579,16 @@ export default function DoctorScreen({ onLogout }) {
               <Printer className="w-4 h-4" />
               <span>Print OPD Slip</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => deleteSession(activeCase.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-error/30 text-error hover:bg-error-container/40 font-label text-label-md font-semibold transition-colors"
+              title="Purge patient session from RAM & SQLite (DPDP Act 2023)"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Purge DPDP</span>
+            </button>
           </div>
         </div>
 
@@ -559,15 +643,15 @@ export default function DoctorScreen({ onLogout }) {
                     <button
                       type="button"
                       onClick={() =>
-                        setActivePopover(activePopover === 'cc' ? null : 'cc')
+                        subjective?.chiefComplaint && setActivePopover(activePopover === 'cc' ? null : 'cc')
                       }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-headline text-title-sm font-bold border border-primary/30 hover:border-primary transition-all text-left"
                     >
-                      <span>{subjective?.chiefComplaint?.term}</span>
-                      <Info className="w-3.5 h-3.5 shrink-0" />
+                      <span>{subjective?.chiefComplaint?.term || subjective?.chiefComplaint?.clinical || 'Pending patient intake'}</span>
+                      {subjective?.chiefComplaint && <Info className="w-3.5 h-3.5 shrink-0" />}
                     </button>
 
-                    {activePopover === 'cc' && (
+                    {activePopover === 'cc' && subjective?.chiefComplaint && (
                       <div className="absolute z-30 left-0 top-full mt-2 w-80 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md shadow-xl animate-bubble">
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-label text-label-xs uppercase font-bold text-primary">
@@ -581,19 +665,29 @@ export default function DoctorScreen({ onLogout }) {
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="font-devanagari text-devanagari-md font-medium text-on-surface mb-1 leading-relaxed">
-                          &ldquo;{subjective?.chiefComplaint?.verbatimHi}&rdquo;
-                        </p>
-                        <p className="font-body text-body-sm text-on-surface-variant italic mb-3">
-                          &ldquo;{subjective?.chiefComplaint?.verbatimEn}&rdquo;
-                        </p>
+                        {(() => {
+                          const hiQuote = subjective?.chiefComplaint?.verbatimHi || subjective?.chiefComplaint?.original || '';
+                          const enQuote = subjective?.chiefComplaint?.verbatimEn || subjective?.chiefComplaint?.original || '';
+                          return (
+                            <>
+                              <p className="font-devanagari text-devanagari-md font-medium text-on-surface mb-1 leading-relaxed">
+                                &ldquo;{hiQuote}&rdquo;
+                              </p>
+                              {enQuote && enQuote !== hiQuote && (
+                                <p className="font-body text-body-sm text-on-surface-variant italic mb-3">
+                                  &ldquo;{enQuote}&rdquo;
+                                </p>
+                              )}
+                            </>
+                          );
+                        })()}
                         <div className="flex items-center justify-between pt-2 border-t border-outline-variant text-label-sm text-outline">
-                          <span>{subjective?.chiefComplaint?.confidence}</span>
+                          <span>{subjective?.chiefComplaint?.confidence || '96% ASR confidence'}</span>
                           <button
                             type="button"
                             onClick={() =>
                               handlePlayOriginalAudio(
-                                subjective?.chiefComplaint?.verbatimHi
+                                subjective?.chiefComplaint?.verbatimHi || subjective?.chiefComplaint?.original
                               )
                             }
                             className="inline-flex items-center gap-1 text-primary font-bold hover:underline"
@@ -631,24 +725,77 @@ export default function DoctorScreen({ onLogout }) {
                     Associated Symptoms & Clinical Observations
                   </span>
                   <div className="flex flex-wrap gap-gutter-sm">
-                    {subjective?.associatedSymptoms?.map((sym, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() =>
-                          setActivePopover(
-                            activePopover === `sym-${idx}` ? null : `sym-${idx}`
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-sm font-semibold hover:border-primary/50 transition-colors"
-                      >
-                        <span>{sym.term}</span>
-                        <span className="text-xs text-outline italic">
-                          ({sym.hinglish})
-                        </span>
-                        <Info className="w-3 h-3 text-primary shrink-0" />
-                      </button>
-                    ))}
+                    {(!subjective?.associatedSymptoms || subjective.associatedSymptoms.length === 0) ? (
+                      <span className="text-body-sm text-outline italic">None reported yet</span>
+                    ) : (
+                      subjective.associatedSymptoms.map((sym, idx) => (
+                        <div key={idx} className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePopover(
+                                activePopover === `sym-${idx}` ? null : `sym-${idx}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-sm font-semibold hover:border-primary/50 transition-colors"
+                          >
+                            <span>{sym.term || sym.clinical}</span>
+                            {sym.hinglish && sym.hinglish.toLowerCase() !== (sym.term || sym.clinical || '').toLowerCase() && (
+                              <span className="text-xs text-outline italic">
+                                ({sym.hinglish})
+                              </span>
+                            )}
+                            <Info className="w-3 h-3 text-primary shrink-0" />
+                          </button>
+
+                          {activePopover === `sym-${idx}` && (
+                            <div className="absolute z-40 left-0 top-full mt-2 w-72 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md shadow-xl animate-bubble">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="font-label text-label-xs uppercase font-bold text-primary">
+                                  Verbatim Quote
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setActivePopover(null)}
+                                  className="text-on-surface-variant hover:text-on-surface"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              {(() => {
+                                const hiQuote = sym.verbatimHi || sym.original || sym.hinglish || '';
+                                const enQuote = sym.verbatimEn || sym.original || '';
+                                return (
+                                  <>
+                                    <p className="font-devanagari text-devanagari-md font-medium text-on-surface mb-1 leading-relaxed">
+                                      &ldquo;{hiQuote}&rdquo;
+                                    </p>
+                                    {enQuote && enQuote !== hiQuote && (
+                                      <p className="font-body text-body-sm text-on-surface-variant italic mb-2">
+                                        &ldquo;{enQuote}&rdquo;
+                                      </p>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                              <div className="flex items-center justify-between pt-2 border-t border-outline-variant text-label-sm text-outline">
+                                <span>{sym.confidence || '95% ASR confidence'}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handlePlayOriginalAudio(sym.verbatimHi || sym.original || sym.hinglish)
+                                  }
+                                  className="inline-flex items-center gap-1 text-primary font-bold hover:underline"
+                                >
+                                  <Volume2 className="w-3.5 h-3.5" />
+                                  <span>Play</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -659,7 +806,7 @@ export default function DoctorScreen({ onLogout }) {
                       Reported Medications
                     </span>
                     <span className="font-body text-body-sm text-on-surface font-medium">
-                      {subjective?.medications?.term}
+                      {subjective?.medications?.term || 'None reported'}
                     </span>
                   </div>
                   <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
@@ -667,7 +814,7 @@ export default function DoctorScreen({ onLogout }) {
                       Known Drug Allergies
                     </span>
                     <span className="font-body text-body-sm text-on-surface font-medium">
-                      {subjective?.allergies?.term}
+                      {subjective?.allergies?.term || 'None reported'}
                     </span>
                   </div>
                 </div>
@@ -699,11 +846,11 @@ export default function DoctorScreen({ onLogout }) {
               {/* A (Assessment) & P (Plan) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                 <div className="bg-surface-container-low/60 rounded-xl p-gutter-md border border-outline-variant/60">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <h4 className="font-label text-label-md text-primary uppercase tracking-wider font-bold">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <h4 className="font-label text-label-md text-primary uppercase tracking-wider font-bold whitespace-nowrap">
                       A — Assessment
                     </h4>
-                    <span className="font-label text-label-xs px-2 py-0.5 rounded bg-surface-container text-outline font-bold">
+                    <span className="font-label text-label-xs px-2 py-0.5 rounded bg-surface-container text-outline font-bold whitespace-nowrap shrink-0">
                       NO DIAGNOSIS
                     </span>
                   </div>
@@ -733,12 +880,12 @@ export default function DoctorScreen({ onLogout }) {
 
             {/* 6. Physician Prescription (Rx) & Orders Suite */}
             <article className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-lg md:p-gutter-xl shadow-2xs flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-lg font-serif">
+              <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-lg font-serif shrink-0">
                     ℞
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-headline text-title-lg text-on-surface font-bold">
                       Physician Prescription & Clinical Orders
                     </h3>
@@ -748,9 +895,9 @@ export default function DoctorScreen({ onLogout }) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {isPrescriptionSaved && (
-                    <span className="inline-flex items-center gap-1 text-routine font-bold text-label-sm bg-routine-container px-2.5 py-1 rounded-full animate-bubble">
+                    <span className="inline-flex items-center gap-1 text-routine font-bold text-label-sm bg-routine-container px-2.5 py-1 rounded-full animate-bubble whitespace-nowrap">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Saved in SQLite
                     </span>
@@ -758,7 +905,7 @@ export default function DoctorScreen({ onLogout }) {
                   <button
                     type="button"
                     onClick={handleSavePrescription}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant hover:bg-surface-container font-label text-label-sm font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant hover:bg-surface-container font-label text-label-sm font-semibold transition-colors whitespace-nowrap"
                   >
                     Save Rx
                   </button>
@@ -833,25 +980,30 @@ export default function DoctorScreen({ onLogout }) {
               </div>
 
               {/* Custom Add Medicine Inline Form */}
-              <form onSubmit={handleAddCustomMed} className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-surface-container-low/50 p-2.5 rounded-xl border border-outline-variant">
+              <form
+                onSubmit={handleAddCustomMed}
+                className={`grid gap-2 bg-surface-container-low/50 p-2.5 rounded-xl border border-outline-variant ${
+                  compact ? 'grid-cols-2 sm:grid-cols-12' : 'grid-cols-2 sm:grid-cols-12'
+                }`}
+              >
                 <input
                   type="text"
-                  placeholder="e.g. Tab. Azithromycin 500mg"
+                  placeholder="Medicine name (e.g. Tab. Azithromycin)"
                   value={newMed.name}
                   onChange={(e) => setNewMed({ ...newMed, name: e.target.value })}
-                  className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                  className="col-span-2 sm:col-span-4 min-w-0 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
                 />
                 <input
                   type="text"
                   placeholder="1 tab / 10ml"
                   value={newMed.dosage}
                   onChange={(e) => setNewMed({ ...newMed, dosage: e.target.value })}
-                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                  className="sm:col-span-2 min-w-0 px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
                 />
                 <select
                   value={newMed.timing}
                   onChange={(e) => setNewMed({ ...newMed, timing: e.target.value })}
-                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                  className="sm:col-span-3 min-w-0 px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
                 >
                   <option value="OD (Once daily)">OD (Once daily)</option>
                   <option value="BD (Twice daily)">BD (Twice daily)</option>
@@ -865,13 +1017,13 @@ export default function DoctorScreen({ onLogout }) {
                   placeholder="3 days"
                   value={newMed.duration}
                   onChange={(e) => setNewMed({ ...newMed, duration: e.target.value })}
-                  className="px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
+                  className="sm:col-span-1 min-w-0 px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs text-on-surface focus:outline-primary"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-primary text-on-primary font-bold text-xs hover:bg-on-primary-container transition-colors shadow-2xs"
+                  className="col-span-2 sm:col-span-2 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-primary text-on-primary font-bold text-xs hover:bg-on-primary-container transition-colors shadow-2xs whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
                   <span>Add Rx</span>
                 </button>
               </form>
@@ -993,6 +1145,9 @@ export default function DoctorScreen({ onLogout }) {
                 >
                   {messages.map((m, idx) => {
                     const isPatient = m.sender === 'patient';
+                    const formattedTs = formatMessageTime(m.timestamp);
+                    const subText = m.en || m.hinglish;
+                    const showSubText = subText && subText.trim() !== (m.hi || '').trim();
                     return (
                       <div
                         key={m.id || idx}
@@ -1002,13 +1157,13 @@ export default function DoctorScreen({ onLogout }) {
                             : 'bg-surface-container-low border-outline-variant text-on-surface'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1 text-[11px]">
-                          <span className={`font-bold flex items-center gap-1.5 ${isPatient ? 'text-primary' : 'text-secondary'}`}>
-                            {isPatient ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
+                        <div className="flex items-center justify-between gap-2 mb-1 text-[11px]">
+                          <span className={`font-bold flex items-center gap-1.5 whitespace-nowrap ${isPatient ? 'text-primary' : 'text-secondary'}`}>
+                            {isPatient ? <User className="w-3.5 h-3.5 shrink-0" /> : <Bot className="w-3.5 h-3.5 shrink-0" />}
                             <span>{isPatient ? 'रोगी (Patient)' : 'VaniCare AI'}</span>
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            {m.timestamp && <span className="text-[10px] text-outline font-mono">{m.timestamp}</span>}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {formattedTs && <span className="text-[10px] text-outline font-mono whitespace-nowrap">{formattedTs}</span>}
                             <button
                               type="button"
                               onClick={() => speechService.speak(m.hi || m.hinglish || m.en, 'hi-IN')}
@@ -1022,9 +1177,9 @@ export default function DoctorScreen({ onLogout }) {
                         <p className="font-devanagari font-medium text-xs md:text-sm text-on-surface leading-relaxed break-words">
                           {m.hi}
                         </p>
-                        {(m.en || m.hinglish) && (
+                        {showSubText && (
                           <p className="font-body text-xs text-on-surface-variant italic mt-1 border-t border-outline-variant/30 pt-1 break-words">
-                            {m.en || m.hinglish}
+                            {subText}
                           </p>
                         )}
                       </div>
@@ -1132,7 +1287,7 @@ export default function DoctorScreen({ onLogout }) {
                     </span>
                   </div>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    Token #{activeCase?.token} · {activeCase?.name} ({activeCase?.ageSex}) · Chief Complaint: <strong className="text-on-surface">{subjective?.chiefComplaint?.term || 'None'}</strong>
+                    {activeCase?.token} · {activeCase?.name} ({activeCase?.ageSex}) · Chief Complaint: <strong className="text-on-surface">{subjective?.chiefComplaint?.term || subjective?.chiefComplaint?.clinical || 'None'}</strong>
                   </p>
                 </div>
               </div>
@@ -1166,7 +1321,7 @@ export default function DoctorScreen({ onLogout }) {
                 placeholder="Search dialogue words (e.g., headache, fever, बुखार, दर्द, allergy)..."
                 value={transcriptSearch}
                 onChange={(e) => setTranscriptSearch(e.target.value)}
-                className="bg-transparent text-sm w-full outline-hidden text-on-surface placeholder:text-outline"
+                className="bg-transparent text-sm w-full outline-none text-on-surface placeholder:text-outline"
               />
               {transcriptSearch && (
                 <button
@@ -1194,6 +1349,9 @@ export default function DoctorScreen({ onLogout }) {
               ) : (
                 filteredMessages.map((m, idx) => {
                   const isPatient = m.sender === 'patient';
+                  const formattedTs = formatMessageTime(m.timestamp);
+                  const subText = m.en || m.hinglish;
+                  const showSubText = subText && subText.trim() !== (m.hi || '').trim();
                   return (
                     <div
                       key={m.id || idx}
@@ -1221,7 +1379,7 @@ export default function DoctorScreen({ onLogout }) {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {m.timestamp && <span className="font-mono text-[11px] text-outline">{m.timestamp}</span>}
+                          {formattedTs && <span className="font-mono text-[11px] text-outline">{formattedTs}</span>}
                           <button
                             type="button"
                             onClick={() => speechService.speak(m.hi || m.hinglish || m.en, 'hi-IN')}
@@ -1240,10 +1398,10 @@ export default function DoctorScreen({ onLogout }) {
                       </div>
 
                       {/* English / Hinglish Text */}
-                      {(m.en || m.hinglish) && (
+                      {showSubText && (
                         <div className="font-body text-xs md:text-sm text-on-surface-variant italic mt-2 pt-2 border-t border-outline-variant/30 flex items-start gap-1.5 break-words">
                           <span className="font-mono text-[10px] uppercase font-bold text-outline not-italic">EN / Hinglish:</span>
-                          <span>{m.en || m.hinglish}</span>
+                          <span>{subText}</span>
                         </div>
                       )}
                     </div>

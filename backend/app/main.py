@@ -18,24 +18,29 @@ for env_path in [
 ]:
     if env_path.exists() and env_path.is_file():
         load_dotenv(dotenv_path=env_path, override=True)
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.models import SessionState, UrgencyLevel
+from app.models import SessionState, UrgencyLevel, ClinicalTerm
 from app.session import session_manager
 from app import database
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initializes SQLite database and pre-seeds clinical cases on startup."""
+    await database.init_db()
+    yield
+
 
 app = FastAPI(
     title="VaniCare Voice-First OPD Clinical Intake API",
     version="1.0.0",
-    description="Low-latency bilingual clinical voice intake and deterministic red-flag triage engine."
+    description="Low-latency bilingual clinical voice intake and deterministic red-flag triage engine.",
+    lifespan=lifespan,
 )
-
-@app.on_event("startup")
-async def startup_event():
-    """Initializes SQLite database and pre-seeds clinical cases on startup."""
-    await database.init_db()
 
 # Enable CORS for local Vite development frontend
 app.add_middleware(
@@ -48,9 +53,11 @@ app.add_middleware(
 
 
 class CreateSessionRequest(BaseModel):
+    session_id: Optional[str] = None
     patient_name: Optional[str] = "Ramesh Kumar"
     patient_token: Optional[str] = "OPD #104"
     patient_mobile: Optional[str] = "+91 98765 43210"
+    patient_age_sex: Optional[str] = "34M"
     language_pref: Optional[str] = "hi"
 
 
@@ -75,15 +82,36 @@ async def health_check():
 
 
 @app.post("/session", status_code=status.HTTP_201_CREATED)
+@app.post("/api/sessions", status_code=status.HTTP_201_CREATED)
 async def create_session(req: CreateSessionRequest):
-    """Initializes an ephemeral in-memory clinical session."""
-    session_id = f"vc-{int(time.time()*1000)}"
-    session = await session_manager.create_session(
-        session_id=session_id,
-        patient_name=req.patient_name,
-        patient_token=req.patient_token,
-        patient_mobile=req.patient_mobile
-    )
+    """Initializes an ephemeral in-memory clinical session and records patient metadata."""
+    session_id = req.session_id or f"vc-{int(time.time()*1000)}"
+    existing = await session_manager.get_session(session_id)
+    if existing:
+        existing.patient_name = req.patient_name or existing.patient_name
+        existing.patient_token = req.patient_token or existing.patient_token
+        existing.patient_mobile = req.patient_mobile or existing.patient_mobile
+        session = existing
+        try:
+            await database.save_session(
+                session_id,
+                session.patient_name,
+                session.patient_token,
+                session.patient_mobile,
+                req.patient_age_sex or "30",
+                update_patient=True,
+            )
+        except Exception:
+            pass
+    else:
+        session = await session_manager.create_session(
+            session_id=session_id,
+            patient_name=req.patient_name,
+            patient_token=req.patient_token,
+            patient_mobile=req.patient_mobile,
+            patient_age_sex=req.patient_age_sex or "30",
+            update_patient=True,
+        )
     return {
         "session_id": session_id,
         "state": session.state.value,
@@ -217,20 +245,65 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """
     await websocket.accept()
 
-    # Ensure session exists in RAM
+    # Check persisted session first so pre-seeded or existing DB patients are never overwritten
+    existing_detail = None
+    try:
+        existing_detail = await database.get_session_detail(session_id)
+    except Exception:
+        existing_detail = None
+
+    # Ensure session exists in RAM (hydrating persisted patient & SOAP if available)
     session = await session_manager.get_session(session_id)
     if not session:
-        session = await session_manager.create_session(session_id)
+        if existing_detail:
+            session = await session_manager.create_session(
+                session_id=session_id,
+                patient_name=existing_detail.get("name") or "Ramesh Kumar",
+                patient_token=existing_detail.get("token") or "OPD #104",
+                patient_mobile=existing_detail.get("mobile") or "+91 98765 43210",
+                patient_age_sex=existing_detail.get("ageSex") or "30",
+                update_patient=False,
+            )
+            subj = (existing_detail.get("soap") or {}).get("subjective") or {}
+            cc = subj.get("chiefComplaint")
+            if cc and (cc.get("clinical") or cc.get("term")):
+                session.soap.S.chief_complaint = ClinicalTerm(
+                    clinical=cc.get("clinical") or cc.get("term"),
+                    original=cc.get("original") or cc.get("verbatimHi") or "",
+                    hinglish=cc.get("hinglish") or "",
+                )
+            for assoc_item in subj.get("associatedSymptoms") or []:
+                if assoc_item and (assoc_item.get("clinical") or assoc_item.get("term")):
+                    session.soap.S.associated_symptoms.append(
+                        ClinicalTerm(
+                            clinical=assoc_item.get("clinical") or assoc_item.get("term"),
+                            original=assoc_item.get("original") or assoc_item.get("verbatimHi") or "",
+                            hinglish=assoc_item.get("hinglish") or "",
+                        )
+                    )
+            if subj.get("duration") and subj.get("duration") != "pending":
+                session.soap.S.duration = subj["duration"]
+            if subj.get("severity") and subj.get("severity") != "pending":
+                session.soap.S.severity = subj["severity"]
+            triage_str = (existing_detail.get("triage") or "routine").lower()
+            if triage_str == "emergency":
+                session.soap.A.urgency = UrgencyLevel.EMERGENCY
+            elif triage_str == "urgent":
+                session.soap.A.urgency = UrgencyLevel.URGENT
+            session.turn_count = len([m for m in (existing_detail.get("messages") or []) if m.get("sender") == "patient"])
+        else:
+            session = await session_manager.create_session(session_id)
 
-    # Initial Greeting Broadcast
-    await websocket.send_json({
-        "type": "assistant_message",
-        "data": {
-            "hi": "नमस्ते! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।",
-            "hinglish": "Namaste! Main Vani hoon. Aaj aapko kya takleef hai? Aaram se boliye.",
-            "speak": True
-        }
-    })
+    # Initial Greeting Broadcast (skip greeting if persisted session already has dialogue)
+    if not existing_detail or len(existing_detail.get("messages", [])) == 0:
+        await websocket.send_json({
+            "type": "assistant_message",
+            "data": {
+                "hi": "नमस्ते! मैं वाणी हूँ। आज आपको क्या तकलीफ़ है? आराम से बोलिए।",
+                "hinglish": "Namaste! Main Vani hoon. Aaj aapko kya takleef hai? Aaram se boliye.",
+                "speak": True
+            }
+        })
 
     try:
         while True:
@@ -288,6 +361,19 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     session.state = SessionState.READY
                     conf_hi = "धन्यवाद! आपकी सभी जानकारी सफलतापूर्वक दर्ज कर ली गई है और डॉक्टर साहब को भेज दी गई है। कृपया ओपीडी कक्ष के बाहर प्रतीक्षा करें।"
                     conf_en = "Dhanyavaad! Aapki sabhi jaankari safaltaapoorvak darj kar li gayi hai aur doctor sahab ko bhej di gayi hai. Kripya OPD room ke baahar prateeksha karein."
+                    try:
+                        await database.save_message(session_id, "patient", "हाँ, बिल्कुल सही है।", "Haan, bilkul sahi hai.")
+                        await database.save_message(session_id, "ai", conf_hi, conf_en)
+                        await database.save_soap(
+                            session_id,
+                            session.soap.model_dump(),
+                            session.soap.A.urgency.value.lower(),
+                            session.soap.A.reason,
+                            state=SessionState.READY.value,
+                            confirmed=True,
+                        )
+                    except Exception:
+                        pass
                     await websocket.send_json({
                         "type": "session_status",
                         "data": {"status": "READY FOR DOCTOR"}
@@ -300,17 +386,24 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                             "speak": True
                         }
                     })
-                    try:
-                        await database.save_message(session_id, "patient", "हाँ, बिल्कुल सही है।", "Haan, bilkul sahi hai.")
-                        await database.save_message(session_id, "ai", conf_hi, conf_en)
-                        await database.save_soap(session_id, session.soap.model_dump(), session.soap.A.urgency.value, session.soap.A.reason)
-                    except Exception:
-                        pass
                 else:
                     session.confirmed = False
                     session.state = SessionState.ASKING
                     rej_hi = "जी, कृपया फिर से बोलकर बताएं या नीचे लक्षण चुनें।"
                     rej_en = "Ji, kripya phir se bolkar batayein ya neeche lakshan chunein."
+                    try:
+                        await database.save_message(session_id, "patient", "नहीं, इसमें थोड़ा बदलाव करना है।", "Nahi, ismein thoda badlaav karna hai.")
+                        await database.save_message(session_id, "ai", rej_hi, rej_en)
+                        await database.save_soap(
+                            session_id,
+                            session.soap.model_dump(),
+                            session.soap.A.urgency.value.lower(),
+                            session.soap.A.reason,
+                            state=SessionState.ASKING.value,
+                            confirmed=False,
+                        )
+                    except Exception:
+                        pass
                     await websocket.send_json({
                         "type": "assistant_message",
                         "data": {
@@ -319,22 +412,36 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                             "speak": True
                         }
                     })
-                    try:
-                        await database.save_message(session_id, "patient", "नहीं, इसमें थोड़ा बदलाव करना है।", "Nahi, ismein thoda badlaav karna hai.")
-                        await database.save_message(session_id, "ai", rej_hi, rej_en)
-                    except Exception:
-                        pass
 
             elif event_type == "tile_selected":
                 clinical = payload.get("clinical", "")
                 if clinical:
-                    await session_manager.process_utterance(session_id, f"Mujhe {clinical} hai")
-                    cur = await session_manager.get_session(session_id)
-                    if cur:
+                    turn_res = await session_manager.process_utterance(session_id, f"Mujhe {clinical} hai")
+                    await websocket.send_json({
+                        "type": "soap_update",
+                        "data": turn_res.get("soap"),
+                        "read_back_text": turn_res.get("read_back_text")
+                    })
+                    await websocket.send_json({
+                        "type": "urgency_update",
+                        "data": {
+                            "urgency": turn_res.get("urgency"),
+                            "rationale": turn_res.get("rationale")
+                        }
+                    })
+                    for cor in turn_res.get("corrections", []):
                         await websocket.send_json({
-                            "type": "soap_update",
-                            "data": cur.soap.model_dump()
+                            "type": "correction_detected",
+                            "data": cor
                         })
+                    await websocket.send_json({
+                        "type": "assistant_message",
+                        "data": {
+                            "hi": turn_res.get("assistant_hindi"),
+                            "hinglish": turn_res.get("assistant_text"),
+                            "speak": True
+                        }
+                    })
 
             elif event_type == "clear_session":
                 await session_manager.purge_session(session_id)

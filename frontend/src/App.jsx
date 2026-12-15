@@ -7,29 +7,25 @@ import PatientScreen from './screens/PatientScreen.jsx';
 import DoctorScreen from './screens/DoctorScreen.jsx';
 import SplitScreen from './screens/SplitScreen.jsx';
 
-function AppContent() {
+function AppContent({ activeView, setActiveView }) {
   const { currentUser, isAuthenticated, logout } = useAuth();
 
-  // Determine initial view from URL query parameter or authentication state
-  const [activeView, setActiveView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const viewParam = params.get('view');
-      if (viewParam && ['auth', 'patient', 'doctor', 'split'].includes(viewParam)) {
-        return viewParam;
+  // Enforce role-based access for patient/doctor single-screen views (keep ?view=split accessible for demo)
+  useEffect(() => {
+    if (activeView === 'patient') {
+      if (!isAuthenticated) {
+        setActiveView('auth');
+      } else if (currentUser?.role === 'doctor') {
+        setActiveView('doctor');
+      }
+    } else if (activeView === 'doctor') {
+      if (!isAuthenticated) {
+        setActiveView('auth');
+      } else if (currentUser?.role === 'patient') {
+        setActiveView('patient');
       }
     }
-    // If user is already authenticated, direct to their role screen
-    try {
-      const saved = localStorage.getItem('vanicare_user');
-      if (saved) {
-        const u = JSON.parse(saved);
-        if (u?.role === 'doctor') return 'doctor';
-        if (u?.role === 'patient') return 'patient';
-      }
-    } catch {}
-    return 'auth';
-  });
+  }, [activeView, isAuthenticated, currentUser?.role]);
 
   // Keep URL query param synchronized and reset window scroll to top on view changes
   useEffect(() => {
@@ -74,11 +70,30 @@ function AppContent() {
 }
 
 export default function App() {
+  const [activeView, setActiveView] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const viewParam = params.get('view');
+      if (viewParam && ['auth', 'patient', 'doctor', 'split'].includes(viewParam)) {
+        return viewParam;
+      }
+    }
+    try {
+      const saved = localStorage.getItem('vanicare_user');
+      if (saved) {
+        const u = JSON.parse(saved);
+        if (u?.role === 'doctor') return 'doctor';
+        if (u?.role === 'patient') return 'patient';
+      }
+    } catch {}
+    return 'auth';
+  });
+
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <SessionProvider>
-          <AppContent />
+        <SessionProvider activeView={activeView}>
+          <AppContent activeView={activeView} setActiveView={setActiveView} />
         </SessionProvider>
       </AuthProvider>
     </ErrorBoundary>

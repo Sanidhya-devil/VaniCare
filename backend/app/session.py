@@ -70,7 +70,9 @@ class SessionManager:
         session_id: str,
         patient_name: str = "Ramesh Kumar",
         patient_token: str = "OPD #104",
-        patient_mobile: str = "+91 98765 43210"
+        patient_mobile: str = "+91 98765 43210",
+        patient_age_sex: str = "30",
+        update_patient: bool = False,
     ) -> SessionData:
         """
         Initializes a fresh ephemeral session in RAM.
@@ -88,7 +90,9 @@ class SessionManager:
             )
             self._sessions[session_id] = data
             try:
-                await database.save_session(session_id, patient_name, patient_token, patient_mobile)
+                await database.save_session(
+                    session_id, patient_name, patient_token, patient_mobile, patient_age_sex, update_patient=update_patient
+                )
             except Exception as e:
                 print(f"DB session init warning: {e}")
             return data
@@ -175,23 +179,37 @@ class SessionManager:
             if red_flags:
                 session.soap.A.red_flags.extend([rf for rf in red_flags if rf not in session.soap.A.red_flags])
 
-            # Emergency Halts Intake Immediately
+            # Emergency Halts Intake Immediately (still extract SOAP so emergency complaint is recorded)
             if escalated_urgency == UrgencyLevel.EMERGENCY:
+                prev_cc = session.soap.S.chief_complaint
+                session.soap = extractor.extract(resolved_text, session.soap)
+                if prev_cc and session.soap.S.chief_complaint and session.soap.S.chief_complaint.clinical == prev_cc.clinical and session.soap.S.associated_symptoms:
+                    # Promote emergency symptom reported in this turn to Chief Complaint while keeping prior symptom
+                    latest_assoc = session.soap.S.associated_symptoms.pop(-1)
+                    if not any(s.clinical.lower() == prev_cc.clinical.lower() for s in session.soap.S.associated_symptoms):
+                        session.soap.S.associated_symptoms.insert(0, prev_cc)
+                    session.soap.S.chief_complaint = latest_assoc
+                session.soap.A.urgency = UrgencyLevel.EMERGENCY
+                session.soap.A.reason = rationale
+                if red_flags:
+                    session.soap.A.red_flags.extend([rf for rf in red_flags if rf not in session.soap.A.red_flags])
                 session.state = SessionState.EMERGENCY
                 emergency_msg = (
                     "Aapko abhi doctor ya emergency madad ki zaroorat ho sakti hai. "
                     "Kripya turant nazdeeki emergency room jayein ya 108 par call karein."
                 )
+                readback_summary = generate_readback_summary(session.soap, session.patient_name)
                 res = {
                     "state": SessionState.EMERGENCY.value,
                     "urgency": UrgencyLevel.EMERGENCY.value,
                     "rationale": rationale,
                     "assistant_text": emergency_msg,
                     "assistant_hindi": "आपको अभी डॉक्टर या इमरजेंसी मदद की ज़रूरत हो सकती है। कृपया तुरंत 108 पर कॉल करें।",
+                    "read_back_text": readback_summary,
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
-                await self._persist_turn_db(session_id, res, session.soap)
+                await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                 return res
 
             # Check if patient is confirming read-back (Devanagari + Hinglish)
@@ -221,7 +239,7 @@ class SessionManager:
                         "soap": session.soap.model_dump(),
                         "corrections": []
                     }
-                    await self._persist_turn_db(session_id, res, session.soap)
+                    await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                     return res
                 elif any(w in lower_raw for w in rejection_words):
                     session.confirmed = False
@@ -237,19 +255,19 @@ class SessionManager:
                         "soap": session.soap.model_dump(),
                         "corrections": []
                     }
-                    await self._persist_turn_db(session_id, res, session.soap)
+                    await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                     return res
 
             # 4. Structured SOAP Extraction
             session.soap = extractor.extract(resolved_text, session.soap)
 
             # Conversational Greeting Interceptor:
-            # If user just greeted ("hello", "हैलो", "namaste", etc.) and no chief complaint has been reported yet
+            # If user sent a standalone greeting ("hello", "हैलो", "namaste", etc.) with no symptoms
             greeting_patterns = [
                 r"\b(?:hello|hi|hey|namaste|namaskar|pranam|kya\s*haal|good\s*morning|good\s*afternoon)\b",
                 r"(?:हैलो|हेलो|नमस्ते|नमस्कार|प्रणाम|राम\s*राम|जय\s*श्री\s*राम|सुप्रभात|आदाब)"
             ]
-            is_pure_greeting = any(re.search(p, lower_raw) for p in greeting_patterns)
+            is_pure_greeting = any(re.search(p, lower_raw) for p in greeting_patterns) and len(lower_raw.split()) <= 4
             symptoms_in_turn = symptom_mapper.scan_symptoms(resolved_text)
 
             if is_pure_greeting and not symptoms_in_turn:
@@ -268,7 +286,7 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
-                await self._persist_turn_db(session_id, res, session.soap)
+                await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                 return res
 
             # 5. Gap Detection & Question Planning
@@ -292,7 +310,7 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
-                await self._persist_turn_db(session_id, res, session.soap)
+                await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                 return res
             else:
                 # Read-Back Confirmation Step
@@ -308,10 +326,10 @@ class SessionManager:
                     "soap": session.soap.model_dump(),
                     "corrections": [c.model_dump() for c in new_corrections]
                 }
-                await self._persist_turn_db(session_id, res, session.soap)
+                await self._persist_turn_db(session_id, res, session.soap, state=session.state.value, confirmed=session.confirmed)
                 return res
 
-    async def _persist_turn_db(self, session_id: str, res: dict, soap):
+    async def _persist_turn_db(self, session_id: str, res: dict, soap, state: str = "IN_PROGRESS", confirmed: bool = False):
         """Helper to safely record assistant responses and SOAP cards in SQLite."""
         try:
             if "assistant_hindi" in res:
@@ -324,8 +342,10 @@ class SessionManager:
             await database.save_soap(
                 session_id,
                 soap.model_dump(),
-                res.get("urgency", soap.A.urgency.value),
-                res.get("rationale", soap.A.reason)
+                res.get("urgency", soap.A.urgency.value).lower(),
+                res.get("rationale", soap.A.reason),
+                state=state,
+                confirmed=confirmed
             )
         except Exception as e:
             print(f"DB turn persist warning: {e}")

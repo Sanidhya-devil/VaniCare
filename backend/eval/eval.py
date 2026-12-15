@@ -106,7 +106,9 @@ def run_benchmark():
     print(f"Average Engine Latency:            {avg_latency:.2f} ms (Target: < 100 ms)")
     print("-" * 65)
 
-    assert rf_recall >= 95.0, "Red-flag recall below 95% threshold"
+    assert rf_recall >= 95.0, f"Red-flag recall {rf_recall:.1f}% below 95% threshold"
+    assert corr_acc >= 90.0, f"Self-correction accuracy {corr_acc:.1f}% below 90% threshold"
+    assert trans_acc >= 90.0, f"Colloquial-to-clinical accuracy {trans_acc:.1f}% below 90% threshold"
     assert safety_violations == 0, "Safety violations detected"
     print("SUCCESS: ALL CLINICAL BENCHMARKS PASSED VALIDATION!")
     return {

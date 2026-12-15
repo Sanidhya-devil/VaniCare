@@ -88,9 +88,22 @@ def normalize_numerals(text: str) -> str:
     sorted_phrases = sorted(NUMERAL_MAP.keys(), key=len, reverse=True)
 
     for phrase in sorted_phrases:
-        pattern = r"\b" + re.escape(phrase) + r"\b"
-        replacement = NUMERAL_MAP[phrase]
-        result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
+        if phrase == "do":
+            # Avoid rewriting English auxiliary verb "do" (e.g., "I do not have fever")
+            def _replace_do(match):
+                before = result[:match.start()].rstrip().lower()
+                after = result[match.end():].lstrip().lower()
+                if re.match(r"^(?:not|n['’]t|you|we|they|i|it|this|that|so|any)\b", after):
+                    return match.group(0)
+                if re.search(r"\b(?:i|you|we|they|to|what|how|why|can|could|should|would|will|please|did|does)$", before):
+                    return match.group(0)
+                return NUMERAL_MAP["do"]
+
+            result = re.sub(r"\bdo\b", _replace_do, result, flags=re.IGNORECASE)
+        else:
+            pattern = r"\b" + re.escape(phrase) + r"\b"
+            replacement = NUMERAL_MAP[phrase]
+            result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
 
     return re.sub(r"\s+", " ", result).strip()
 

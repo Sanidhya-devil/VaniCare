@@ -95,7 +95,7 @@ vaniCare/
 │   ├── demo_script.md              # 3-Minute Hackathon Presentation Script
 │   └── prototypes/                 # Preserved HTML & CSS UI Prototypes
 ├── start-dev.ps1                   # 1-Click Windows PowerShell Launcher
-├── run-dev.bat                     # 1-Click Windows Batch Launcher
+├── run.bat                         # 1-Click Windows Batch Launcher
 ├── Dockerfile.backend              # Python 3.12 Slim Backend Container
 ├── Dockerfile.frontend             # Node 20 / Nginx Multi-Stage Container
 └── docker-compose.yml              # Production Docker Compose Orchestration
@@ -110,7 +110,7 @@ vaniCare/
 Start both backend (port 8000) and frontend (port 5173) simultaneously:
 
 ```batch
-# Double-click run.bat (or run-dev.bat) in Windows Explorer!
+# Double-click run.bat in Windows Explorer!
 # Or in PowerShell:
 .\start-dev.ps1
 ```

@@ -109,9 +109,8 @@ Strict safety rules:
             if cc and cc.get("clinical"):
                 term = ClinicalTerm(
                     clinical=cc.get("clinical", "Symptom"),
-                    hinglish=cc.get("hinglish", "takleef"),
-                    verbatim=cc.get("verbatim", text),
-                    confidence=float(cc.get("confidence", 0.95))
+                    original=cc.get("verbatim") or text,
+                    hinglish=cc.get("hinglish") or "takleef",
                 )
                 # Spoken symptom becomes chief complaint
                 soap.S.chief_complaint = term
@@ -124,9 +123,8 @@ Strict safety rules:
                 if s and s.get("clinical"):
                     term = ClinicalTerm(
                         clinical=s.get("clinical", ""),
-                        hinglish=s.get("hinglish", ""),
-                        verbatim=s.get("verbatim", text),
-                        confidence=float(s.get("confidence", 0.90))
+                        original=s.get("verbatim") or text,
+                        hinglish=s.get("hinglish") or "",
                     )
                     if not any(x.clinical == term.clinical for x in soap.S.associated_symptoms):
                         soap.S.associated_symptoms.append(term)
@@ -184,28 +182,47 @@ Strict safety rules:
                 if soap.S.chief_complaint and soap.S.chief_complaint.clinical.lower() == neg_term.clinical.lower():
                     soap.S.chief_complaint = None
 
-        # Check if patient states an exclusive symptom (e.g. "only headache", "sirf sar dard")
+        # Check if patient states an exclusive symptom ("only headache") or additive symptom ("bhi", "also", "aur")
         is_exclusive = bool(re.search(r"\b(?:only|just|sirf|keval|सिर्फ|केवल)\b", lower_text))
+        is_additive = bool(re.search(
+            r"(?<![0-9A-Za-z_\u0900-\u097F])(?:bhi|also|too|aur|and|saath|भी|और|साथ)(?![0-9A-Za-z_\u0900-\u097F])",
+            lower_text
+        ))
 
         if extracted_terms:
             primary_term = extracted_terms[0]
-            # If previous chief complaint was different and not mentioned in current speech,
-            # purge stale mock/pre-seeded symptoms so old Fever doesn't leak into new complaint
-            if soap.S.chief_complaint and soap.S.chief_complaint.clinical.lower() != primary_term.clinical.lower():
-                old_clin = soap.S.chief_complaint.clinical.lower()
-                if not any(k in lower_text for k in [old_clin, "fever", "bukhar", "pyrexia"]):
+            existing_cc = soap.S.chief_complaint
+            is_stale_unconfirmed_fever = (
+                existing_cc is not None
+                and existing_cc.clinical.lower() == "fever"
+                and not soap.S.duration
+                and len(soap.S.associated_symptoms) == 0
+                and not is_additive
+                and not any(k in lower_text for k in ["fever", "bukhar", "pyrexia", "बुखार"])
+            )
+
+            if not existing_cc or is_exclusive or is_stale_unconfirmed_fever:
+                if is_exclusive or is_stale_unconfirmed_fever:
+                    old_clin = existing_cc.clinical.lower() if existing_cc else ""
                     soap.S.associated_symptoms = [
                         s for s in soap.S.associated_symptoms
                         if s.clinical.lower() not in [old_clin, primary_term.clinical.lower()]
                     ]
-                    if not re.search(r"\d+\s*(?:din|day|ghant|hour|haft|week)", lower_text):
+                    if is_stale_unconfirmed_fever and not re.search(r"\d+\s*(?:din|day|ghant|hour|haft|week)", lower_text):
                         soap.S.duration = ""
 
-            soap.S.chief_complaint = primary_term
-            if len(extracted_terms) > 1:
+                soap.S.chief_complaint = primary_term
                 for term in extracted_terms[1:]:
                     if not any(s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms):
                         soap.S.associated_symptoms.append(term)
+            else:
+                # Preserve existing chief complaint & duration, appending new terms as associated symptoms
+                for term in extracted_terms:
+                    if term.clinical.lower() != existing_cc.clinical.lower() and not any(
+                        s.clinical.lower() == term.clinical.lower() for s in soap.S.associated_symptoms
+                    ):
+                        soap.S.associated_symptoms.append(term)
+
             soap.S.associated_symptoms = [
                 s for s in soap.S.associated_symptoms
                 if s.clinical.lower() != soap.S.chief_complaint.clinical.lower()
@@ -260,12 +277,23 @@ Strict safety rules:
             if allergy_match:
                 soap.S.allergies.append(f"{allergy_match.group(1).title()} allergy")
 
-        # 6. Objective Vitals (Patient-reported)
-        temp_match = re.search(r"(\d{2,3}(?:\.\d)?)\s*(?:degree|°|\b|f\b)", lower_text)
+        # 6. Objective Vitals (Patient-reported, requires explicit temperature context & physiological range)
+        temp_match = re.search(
+            r"(?:temp(?:erature)?|fever|bukhar|बुखार|तापमान)\s*(?:is|hai|था|है|:)?\s*(\d{2,3}(?:\.\d)?)\s*(?:°\s*[fc]?|degree|डिग्री|f\b|c\b)?|(\d{2,3}(?:\.\d)?)\s*(?:°\s*[fc]?|degree|डिग्री|f\b|c\b)",
+            lower_text
+        )
         if temp_match:
-            temp_val = temp_match.group(1)
-            soap.O.patient_reported_values["temperature"] = f"{temp_val}°F"
-            soap.O.vitals_display = [f"Temp: {temp_val}°F (patient-reported)"]
+            temp_val_str = temp_match.group(1) or temp_match.group(2)
+            try:
+                temp_num = float(temp_val_str)
+            except (TypeError, ValueError):
+                temp_num = None
+            is_valid_f = temp_num is not None and 94.0 <= temp_num <= 108.0
+            is_valid_c = temp_num is not None and 34.0 <= temp_num <= 43.0
+            if is_valid_f or is_valid_c:
+                unit = "°C" if (is_valid_c and ("c" in temp_match.group(0) or "celsius" in lower_text)) else "°F"
+                soap.O.patient_reported_values["temperature"] = f"{temp_val_str}{unit}"
+                soap.O.vitals_display = [f"Temp: {temp_val_str}{unit} (patient-reported)"]
 
         # 7. Red-Flag & Assessment Urgency
         urgency, rationale, red_flags = red_flag_engine.evaluate(text)

@@ -23,7 +23,6 @@ import {
   Printer,
   CheckCircle2,
   Pill,
-  FileText,
   Send
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -47,7 +46,7 @@ export const PATIENT_SYMPTOMS = [
   { id: 'saans', hi: 'सांस में दिक्कत', en: 'Saans Dikkat', clinical: 'Dyspnea', icon: HeartPulse }
 ];
 
-export default function PatientScreen({ onLogout }) {
+export default function PatientScreen({ onLogout, compact = false }) {
   const { currentUser, logout } = useAuth();
   const {
     activeCase,
@@ -378,21 +377,23 @@ export default function PatientScreen({ onLogout }) {
               <span className="font-label text-label-md font-bold text-white">
                 {patientName}
               </span>
-              <span className="font-mono text-label-sm px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
+              <span className="font-mono text-label-sm px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
                 {patientToken}
               </span>
             </div>
           </div>
 
           {/* Assigned Doctor + AI Status + Language & Logout */}
-          <div className="flex items-center gap-gutter-sm">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Assigned: <strong className="text-white">{assignedDoctor}</strong> ({assignedRoom})</span>
-            </div>
+          <div className="flex items-center gap-gutter-sm flex-wrap">
+            {!compact && (
+              <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm text-slate-300 whitespace-nowrap shrink-0">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Assigned: <strong className="text-white">{assignedDoctor}</strong> ({assignedRoom})</span>
+              </div>
+            )}
 
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-label-sm font-semibold whitespace-nowrap shrink-0"
               title={wsConnected ? 'Backend AI WebSocket is connected' : 'Running on built-in offline clinical engine'}
             >
               <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
@@ -405,30 +406,30 @@ export default function PatientScreen({ onLogout }) {
               <button
                 type="button"
                 onClick={() => setShowOpdSlipModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-label-sm font-bold transition-all shadow-xs cursor-pointer animate-pulse"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-label-sm font-bold transition-all shadow-xs cursor-pointer animate-pulse whitespace-nowrap shrink-0"
                 title="अपनी परामर्श पर्ची देखें व प्रिंट करें"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>OPD पर्ची (Print Slip)</span>
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>{compact ? 'OPD पर्ची' : 'OPD पर्ची (Print Slip)'}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => startNewPatientSession({ name: patientName, mobile: patientMobile })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-emerald-700 text-white text-label-sm font-semibold transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-emerald-700 text-white text-label-sm font-semibold transition-colors shadow-xs whitespace-nowrap shrink-0"
               title="Start a fresh patient intake session"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>नई पर्ची (New Intake)</span>
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>{compact ? 'नई पर्ची' : 'नई पर्ची (New Intake)'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setLangPref((p) => (p === 'hi' ? 'hinglish' : 'hi'))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:border-emerald-500/50 text-slate-200 text-label-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:border-emerald-500/50 text-slate-200 text-label-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>{langPref === 'hi' ? 'हिंदी' : 'Hinglish'}</span>
             </button>
 
@@ -438,10 +439,10 @@ export default function PatientScreen({ onLogout }) {
                 logout();
                 if (onLogout) onLogout();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:bg-red-950/40 hover:border-red-500/40 text-slate-300 hover:text-red-400 text-label-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 hover:bg-red-950/40 hover:border-red-500/40 text-slate-300 hover:text-red-400 text-label-sm font-semibold transition-colors whitespace-nowrap shrink-0"
               title="End Patient Session"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">लॉग आउट</span>
             </button>
           </div>
@@ -798,64 +799,70 @@ export default function PatientScreen({ onLogout }) {
         </div>
 
         {/* 4. Bilingual Conversational Speech Stream */}
-        <div
-          ref={chatContainerRef}
-          className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex flex-col gap-gutter-sm max-h-72 overflow-y-auto"
-        >
-          {(activeCase?.messages || []).map((msg) => {
-            const isPatient = msg.sender === 'patient';
-            return (
-              <div
-                key={msg.id}
-                className={`animate-bubble flex flex-col ${
-                  isPatient ? 'items-end' : 'items-start'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-1 px-1">
-                  {isPatient ? (
-                    <>
-                      <span className="font-label text-label-sm text-on-surface-variant font-medium">
-                        आप (Patient)
-                      </span>
-                      <User className="w-3.5 h-3.5 text-primary" />
-                    </>
-                  ) : (
-                    <>
-                      <Bot className="w-3.5 h-3.5 text-secondary" />
-                      <span className="font-label text-label-sm text-secondary font-bold">
-                        VaniCare AI
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handlePlayAudio(msg.hi || msg.en)}
-                        className="p-0.5 hover:text-primary rounded"
-                        title="Replay Audio"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  )}
-                </div>
-
+        {(activeCase?.messages || []).length > 0 && (
+          <div
+            ref={chatContainerRef}
+            className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-gutter-md shadow-2xs flex flex-col gap-gutter-sm max-h-72 overflow-y-auto"
+          >
+            {(activeCase?.messages || []).map((msg) => {
+              const isPatient = msg.sender === 'patient';
+              const subText = msg.en || msg.hinglish;
+              const showSubText = subText && subText.trim() !== (msg.hi || '').trim();
+              return (
                 <div
-                  className={`max-w-[88%] px-gutter-lg py-gutter-sm rounded-2xl shadow-2xs ${
-                    isPatient
-                      ? 'bg-patient-bubble text-on-patient-bubble border border-primary/20 rounded-br-xs'
-                      : 'bg-surface-container-lowest text-on-surface border border-outline-variant rounded-bl-xs'
+                  key={msg.id}
+                  className={`animate-bubble flex flex-col ${
+                    isPatient ? 'items-end' : 'items-start'
                   }`}
                 >
-                  <p className="font-devanagari text-devanagari-md font-medium text-on-surface leading-relaxed">
-                    {msg.hi}
-                  </p>
-                  <p className="font-body text-body-sm text-on-surface-variant mt-1 italic">
-                    {msg.en || msg.hinglish}
-                  </p>
+                  <div className="flex items-center gap-1.5 mb-1 px-1">
+                    {isPatient ? (
+                      <>
+                        <span className="font-label text-label-sm text-on-surface-variant font-medium">
+                          आप (Patient)
+                        </span>
+                        <User className="w-3.5 h-3.5 text-primary" />
+                      </>
+                    ) : (
+                      <>
+                        <Bot className="w-3.5 h-3.5 text-secondary" />
+                        <span className="font-label text-label-sm text-secondary font-bold">
+                          VaniCare AI
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handlePlayAudio(msg.hi || msg.en)}
+                          className="p-0.5 hover:text-primary rounded"
+                          title="Replay Audio"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  <div
+                    className={`max-w-[88%] px-gutter-lg py-gutter-sm rounded-2xl shadow-2xs ${
+                      isPatient
+                        ? 'bg-patient-bubble text-on-patient-bubble border border-primary/20 rounded-br-xs'
+                        : 'bg-surface-container-lowest text-on-surface border border-outline-variant rounded-bl-xs'
+                    }`}
+                  >
+                    <p className="font-devanagari text-devanagari-md font-medium text-on-surface leading-relaxed">
+                      {msg.hi}
+                    </p>
+                    {showSubText && (
+                      <p className="font-body text-body-sm text-on-surface-variant mt-1 italic">
+                        {subText}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          <div ref={chatBottomRef} />
-        </div>
+              );
+            })}
+            <div ref={chatBottomRef} />
+          </div>
+        )}
 
         {/* 5. Verbal Read-Back Confirmation Card */}
         <article className="bg-surface-container-lowest border-2 border-primary/50 rounded-2xl p-gutter-md shadow-sm">
@@ -914,7 +921,7 @@ export default function PatientScreen({ onLogout }) {
               स्क्रीन पर छूकर लक्षण चुनें (Touch to Add Symptoms)
             </h2>
             <span className="font-body text-body-sm text-outline">
-              8 common OPD symptoms
+              {PATIENT_SYMPTOMS.length} common OPD symptoms
             </span>
           </div>
 

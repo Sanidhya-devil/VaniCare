@@ -96,11 +96,16 @@ class RedFlagEngine:
 
     def is_negated(self, text: str, match_start: int, match_end: int) -> bool:
         """
-        Scans a 40-character window before and after the matched red flag for negation.
+        Scans a clause-bounded window before and after the matched red flag for negation,
+        preventing negation of one symptom from suppressing an emergency symptom in another clause.
         """
-        start_win = max(0, match_start - 35)
-        end_win = min(len(text), match_end + 35)
-        window = text[start_win:end_win]
+        before_win = text[max(0, match_start - 35):match_start]
+        after_win = text[match_end:min(len(text), match_end + 35)]
+
+        clause_split = r'[.,;!?\n]|(?:\b(?:but|lekin|parantu|magar|aur|and|sirf|only|just)\b)'
+        before_clause = re.split(clause_split, before_win, flags=re.IGNORECASE)[-1]
+        after_clause = re.split(clause_split, after_win, flags=re.IGNORECASE)[0]
+        window = f"{before_clause} {after_clause}"
 
         for neg_pat in NEGATION_PATTERNS:
             if re.search(neg_pat, window, flags=re.IGNORECASE):

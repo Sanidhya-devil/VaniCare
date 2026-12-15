@@ -39,6 +39,18 @@
   animation: flashHighlight 1000ms ease-out;
 }
 
+.animate-fadeIn {
+  animation: bubbleEnter 180ms ease-out forwards;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
